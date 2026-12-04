@@ -26,7 +26,7 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = "en-US-AndrewNeural"
 
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
-NUM_SCENES = 28
+NUM_SCENES = 20
 ZOOM_AMOUNT = 0.14
 
 HORDE_URL = "https://" + "stablehorde.net" + "/api/v2"
@@ -35,10 +35,10 @@ HORDE_HEADERS = {
     "Client-Agent": "whatif-longform-bot:1.0:anonymous",
 }
 IMAGE_STYLE = (
-    "2D flat vector cartoon animation frame in the style of IFOLOGY and The Infographics Show, "
-    "bold clean uniform black outlines, simplified stylized cartoon characters with round heads "
-    "and expressive wide cartoon eyes, bright saturated flat colors with minimal cel shading, "
-    "clean uncluttered 2D background, humorous exaggerated poses, 16:9 widescreen, crisp digital illustration"
+    "2D flat vector cartoon animation, bold black outlines, round-headed expressive cartoon character, "
+    "bright flat colors, clean 2D background, Infographics Show style"
+)
+
 )
 NEGATIVE_PROMPT = (
     "photorealistic, 3d render, realistic human, anime, stick figure, basic stickman, "
@@ -107,46 +107,46 @@ def generate_content_plan(topic: str | None) -> dict:
     )
 
     prompt = f"""
-You are a viral YouTube strategist and comedy-explainer scriptwriter for a massive cartoon stickman
-'What If' channel (similar to The Infographics Show, Meet Arnold, and Casually Explained).
+You are a viral YouTube strategist and comedy-explainer scriptwriter for a cartoon 'What If' channel
+(in the style of IFOLOGY, The Infographics Show, and Meet Arnold).
 {topic_line}{avoid_block}
 
-Return ONLY a JSON object (no markdown) with exactly these keys:
+Return ONLY valid JSON with these exact keys:
 {{
-  "title": "Ultra-clickable curiosity-gap 'What If ...?' title, strictly 35 to 58 characters",
-  "description": "3-4 sentence engaging YouTube description teasing the craziest moment in the video and ending with a call to subscribe",
+  "title": "Ultra-clickable curiosity-gap 'What If ...?' title, 35 to 58 characters",
+  "description": "3-4 sentence engaging YouTube description teasing the craziest moment and ending with a call to subscribe",
   "pinned_comment": "A fun, polarizing 'would you rather' or debate question to flood the comments",
-  "tags": ["12 to 15 high-volume YouTube search & browse tags without the # symbol"],
-  "script_sentences": ["exactly {NUM_SCENES} fast-paced, entertaining narration segments"],
-  "image_prompts": ["exactly {NUM_SCENES} funny, expressive cartoon stickman scene prompts, one per segment"]
+  "tags": ["12 to 15 high-volume YouTube search tags without the # symbol"],
+  "script_sentences": ["Segment 1...", "Segment 2...", "... exactly {NUM_SCENES} separate strings"],
+  "image_prompts": ["Prompt 1...", "Prompt 2...", "... exactly {NUM_SCENES} separate strings"]
 }}
 
-Algorithm & Retention Rules:
-- Total word count across all {NUM_SCENES} narration segments MUST be between 950 and 1,450 words
-  (about 6.5 to 9.5 minutes spoken).
-- Tone: Fun, witty, high-energy, conversational storytelling. Talk directly to the viewer ("you").
-  Use humor, absurd real-life examples, and vivid imagery instead of dry scientific jargon.
-- Retention pacing (keep viewers hooked so they don't click off):
-  * Segment 1 (The 15-Second Hook): Drop the viewer straight into the chaos immediately—no slow intros,
-    no "welcome back to the channel."
-  * Segments 2-8 (Fun Escalation): Show the hilarious or shocking first-hour consequences on normal people.
-  * Segments 9-18 (The Spiral): Escalate into wild society-wide, financial, or survival chaos, dropping
-    mini-cliffhangers ("Wait until you see what happens on Day 7...") to keep retention high.
-  * Segments 19-{NUM_SCENES} (The Insane Twist & Payoff): Deliver the wildest final outcome and a punchy ending.
-- Plain spoken English only: no emojis, no stage directions, no chapter headers, no hashtags, no parentheses.
-- - Each image prompt: 25-40 words describing a funny, expressive 2D flat-vector cartoon scene
-  (like IFOLOGY or The Infographics Show) that visually acts out the narration segment. Describe
-  stylized round-headed cartoon characters with exaggerated facial expressions reacting to the scenario
-  against a bright, clean 2D background. Never include text, speech bubbles, captions, or numbers.
+CRITICAL FORMATTING & RETENTION RULES:
+- "script_sentences" MUST be a JSON array of {NUM_SCENES} SEPARATE strings (each 45-65 words,
+  totaling 900-1,250 words across all {NUM_SCENES} items so the video runs 6 to 8.5 minutes).
+  NEVER combine the script into 1 string!
+- "image_prompts" MUST be a JSON array of {NUM_SCENES} SEPARATE strings—one visual scene matching
+  each of the {NUM_SCENES} script segments in exact order.
+- Tone: Fun, witty, high-energy, conversational storytelling addressing the viewer as "you".
+  * Item 1: Immediate chaotic hook (no "welcome back" or slow intro).
+  * Items 2-7: Hilarious/shocking first-hour consequences.
+  * Items 8-15: Escalating society-wide chaos with mini-cliffhangers.
+  * Items 16-{NUM_SCENES}: Wildest final twist and punchy ending.
+- Plain spoken English only in script_sentences: no emojis, no stage directions, no numbering prefixes,
+  no chapter headers, no hashtags, no parentheses.
+- Each image_prompts item: 25-35 words describing a funny, expressive 2D flat-vector cartoon scene
+  (like IFOLOGY or The Infographics Show) with stylized round-headed cartoon characters reacting to
+  the narration against a bright, clean 2D background. Never include text, speech bubbles, or numbers.
 """.strip()
 
-    resp = None
     fallback_models = [
         GEMINI_MODEL,
         "gemini-3.5-flash",
         "gemini-3.1-flash-lite-preview",
         "gemini-3-flash-preview",
     ]
+
+    last_err = None
     for attempt in range(8):
         model_name = fallback_models[attempt % len(fallback_models)]
         try:
@@ -155,48 +155,58 @@ Algorithm & Retention Rules:
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    temperature=1.05,
+                    temperature=1.0,
                 ),
             )
-            break
+            raw = (resp.text or "").strip()
+            raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
+            data = json.loads(raw)
+
+            sentences = [str(s).strip() for s in data.get("script_sentences", []) if str(s).strip()]
+            prompts = [str(p).strip() for p in data.get("image_prompts", []) if str(p).strip()]
+
+            if len(sentences) != NUM_SCENES or len(prompts) != NUM_SCENES:
+                raise ValueError(
+                    f"Model returned {len(sentences)} segments / {len(prompts)} prompts; expected {NUM_SCENES}."
+                )
+
+            data["script_sentences"] = sentences
+            data["image_prompts"] = prompts
+            data["title"] = str(data["title"]).strip()[:70]
+            data["pinned_comment"] = str(
+                data.get("pinned_comment", "Would you survive this? Be honest in the comments!")
+            ).strip()
+            data["tags"] = [str(t).lstrip("#").strip() for t in data.get("tags", []) if str(t).strip()]
+            data["description"] = str(data.get("description", "")).strip()
+            return data
         except Exception as e:
-            if attempt == 7:
-                raise
-            log(f"{model_name} busy ({e}), trying next model in 10s...")
+            last_err = e
+            log(f"{model_name} attempt {attempt + 1}/8 issue ({e}), retrying in 10s...")
             time.sleep(10)
 
-    raw = (resp.text or "").strip()
-    raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
-    data = json.loads(raw)
+    raise RuntimeError(f"Failed to generate valid {NUM_SCENES}-scene plan after 8 attempts: {last_err}")
 
-    sentences = [str(s).strip() for s in data.get("script_sentences", [])]
-    prompts = [str(p).strip() for p in data.get("image_prompts", [])]
-    if len(sentences) != NUM_SCENES or len(prompts) != NUM_SCENES:
-        raise ValueError(
-            f"Gemini returned {len(sentences)} segments / {len(prompts)} prompts; expected {NUM_SCENES}."
-        )
-
-    data["script_sentences"] = sentences
-    data["image_prompts"] = prompts
-    data["title"] = str(data["title"]).strip()[:70]
-    data["pinned_comment"] = str(
-        data.get("pinned_comment", "Would you survive this? Be honest in the comments!")
-    ).strip()
-    data["tags"] = [str(t).lstrip("#").strip() for t in data.get("tags", []) if str(t).strip()]
-    data["description"] = str(data.get("description", "")).strip()
-    return data
 
 def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
+    from io import BytesIO
+    from PIL import Image, ImageOps
+
     full_prompt = f"{prompt}, {IMAGE_STYLE}"
     encoded = requests.utils.quote(full_prompt)
     seed = random.randint(1, 999_999_999)
     base = "https://" + "image.pollinations.ai" + "/prompt/"
-    url = f"{base}{encoded}?width=1920&height=1080&seed={seed}&nologo=true&model=flux"
+    url = f"{base}{encoded}?width=1280&height=768&seed={seed}&nologo=true&enhance=false"
     r = requests.get(url, timeout=90)
     r.raise_for_status()
     if len(r.content) < 5000:
         raise RuntimeError("Pollinations returned an empty or invalid image.")
-    out_path.write_bytes(r.content)
+
+    img = Image.open(BytesIO(r.content)).convert("RGB")
+    w, h = img.size
+    # Trim bottom 8% to remove any corner watermark, then fit cleanly to 16:9 (1920x1080)
+    img = img.crop((0, 0, w, int(h * 0.92)))
+    img = ImageOps.fit(img, (1920, 1080), method=Image.Resampling.LANCZOS)
+    img.save(out_path, format="JPEG", quality=92)
 
 def _horde_generate_once(prompt: str, out_path: Path) -> None:
     payload = {
