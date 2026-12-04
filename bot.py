@@ -377,143 +377,200 @@ def scene_durations(sentences: list[str], words, total: float) -> list[float]:
         return [max(bounds[i + 1] - bounds[i], 1.0) for i in range(len(counts))]
     return [total / len(sentences)] * len(sentences)
 
-def render_video(images: list[Path], durations: list[float], audio: Path) -> None:
-    clip_names = []
+def _draw_stickman_overlay(frame_idx: int, fps: int, is_speaking: bool):
+    from PIL import Image, ImageDraw
+
+    w, h = 420, 480
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    t = frame_idx / fps
+    bob = int(math.sin(t * 7.0) * 6) if is_speaking else int(math.sin(t * 2.0) * 2)
+    cx = w // 2
+    head_y = 125 + bob
+    head_r = 58
+
+    draw.ellipse([cx - 140, 40, cx + 140, 460], fill=(15, 18, 25, 135))
+
+    ink = (255, 255, 255, 255)
+    outline = (0, 0, 0, 255)
+    lw = 10
+
+    def thick_line(p1, p2):
+        draw.line([p1, p2], fill=outline, width=lw + 6)
+        draw.line([p1, p2], fill=ink, width=lw)
+
+    neck = (cx, head_y + head_r)
+    hip = (cx, head_y + head_r + 135)
+    thick_line(neck, hip)
+
+    wave_l = math.sin(t * 8.0) * 32 if is_speaking else math.sin(t * 2.0) * 6
+    wave_r = math.cos(t * 6.5) * 38 if is_speaking else -math.sin(t * 2.0) * 6
+    shoulder = (cx, neck[1] + 28)
+    elbow_l = (cx - 55, shoulder[1] + 35 - int(wave_l * 0.4))
+    hand_l = (cx - 95, shoulder[1] - 10 - int(wave_l))
+    elbow_r = (cx + 55, shoulder[1] + 35 - int(wave_r * 0.4))
+    hand_r = (cx + 95, shoulder[1] - 15 - int(wave_r))
+    thick_line(shoulder, elbow_l)
+    thick_line(elbow_l, hand_l)
+    thick_line(shoulder, elbow_r)
+    thick_line(elbow_r, hand_r)
+
+    thick_line(hip, (cx - 42, hip[1] + 105))
+    thick_line(hip, (cx + 42, hip[1] + 105))
+
+    draw.ellipse(
+        [cx - head_r - 4, head_y - head_r - 4, cx + head_r + 4, head_y + head_r + 4],
+        fill=ink,
+        outline=outline,
+        width=6,
+    )
+
+    blink = (t % 3.2) < 0.14
+    eye_y = head_y - 12
+    if blink:
+        draw.line([(cx - 28, eye_y), (cx - 10, eye_y)], fill=outline, width=5)
+        draw.line([(cx + 10, eye_y), (cx + 28, eye_y)], fill=outline, width=5)
+    else:
+        draw.ellipse([cx - 26, eye_y - 8, cx - 12, eye_y + 8], fill=outline)
+        draw.ellipse([cx + 12, eye_y - 8, cx + 26, eye_y + 8], fill=outline)
+
+    mouth_y = head_y + 22
+    if is_speaking:
+        open_h = int(6 + abs(math.sin(t * 18.0)) * 14)
+        draw.ellipse([cx - 18, mouth_y - open_h, cx + 18, mouth_y + open_h], fill=outline)
+    else:
+        draw.arc([cx - 20, mouth_y - 8, cx + 20, mouth_y + 12], start=15, end=165, fill=outline, width=5)
+
+    return img
+    
+def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
+    total_dur = sum(durations)
+    speak_spans = [(w[1], w[2]) for w in (words or [])]
+
+    def _is_speaking(sec: float) -> bool:
+        for s, e in speak_spans:
+            if s - 0.04 <= sec <= e + 0.04:
+                return True
+        return not speak_spans
+
+    host_dir = WORK / "host_frames"
+    host_dir.mkdir(exist_ok=True)
+    host_fps = 15
+    host_total = int(math.ceil(total_dur * host_fps))
+    log(f"Animating {host_total} stickman character frames...")
+    for f_idx in range(host_total):
+        sec = f_idx / host_fps
+        frame_img = _draw_stickman_overlay(f_idx, host_fps, _is_speaking(sec))
+        frame_img.save(host_dir / f"h_{f_idx:05d}.png")
+
+    xfade_dur = 0.45
+    clip_paths = []
     for i, (img, dur) in enumerate(zip(images, durations)):
-        frames = max(int(math.ceil(dur * FPS)), FPS)
-        clip = f"clip_{i}.mp4"
+        adj_dur = dur + (xfade_dur if i < len(images) - 1 else 0.0)
+        frames = max(int(math.ceil(adj_dur * FPS)), FPS)
+        clip = WORK / f"clip_{i}.mp4"
         if i % 3 == 0:
             vf = (
                 f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1+0.12*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f"zoompan=z='1+0.10*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                 f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
             )
         elif i % 3 == 1:
             vf = (
                 f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1.12':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
+                f"zoompan=z='1.10':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
                 f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
             )
         else:
             vf = (
                 f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1.12':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
+                f"zoompan=z='1.10':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
                 f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
             )
-        log(f"Rendering clip {i + 1}/{len(images)} ({dur:.1f}s)...")
+        log(f"Rendering scene {i + 1}/{len(images)} ({dur:.1f}s)...")
         run(
             [
-                "ffmpeg",
-                "-y",
-                "-i",
-                str(img),
-                "-vf",
-                vf,
-                "-frames:v",
-                str(frames),
-                "-r",
-                str(FPS),
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-an",
-                clip,
-            ],
-            cwd=WORK,
+                "ffmpeg", "-y", "-i", str(img), "-vf", vf,
+                "-frames:v", str(frames), "-r", str(FPS),
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-an", str(clip),
+            ]
         )
-        clip_names.append(clip)
+        clip_paths.append((clip, adj_dur))
 
-    (WORK / "list.txt").write_text("".join(f"file '{c}'\n" for c in clip_names))
+    transitions = ["wipeleft", "slideright", "fade", "smoothup", "slideleft"]
+    inputs = []
+    for c, _ in clip_paths:
+        inputs.extend(["-i", str(c)])
 
+    filter_parts = []
+    cur_label = "[0:v]"
+    offset = 0.0
+    for idx in range(1, len(clip_paths)):
+        offset += clip_paths[idx - 1][1] - xfade_dur
+        tr = transitions[(idx - 1) % len(transitions)]
+        out_label = f"[v{idx}]" if idx < len(clip_paths) - 1 else "[bgv]"
+        filter_parts.append(
+            f"{cur_label}[{idx}:v]xfade=transition={tr}:duration={xfade_dur}:offset={offset:.3f}{out_label}"
+        )
+        cur_label = out_label
+
+    bg_merged = WORK / "bg_merged.mp4"
+    log("Applying animated scene transitions...")
+    run(
+        [
+            "ffmpeg", "-y", *inputs,
+            "-filter_complex", ";".join(filter_parts),
+            "-map", "[bgv]",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+            str(bg_merged),
+        ]
+    )
+
+    log("Compositing animated stickman host, subtitles, and audio...")
     if BG_MUSIC.exists():
-        log("Combining clips + voice + background music + subtitles...")
         run(
             [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                "list.txt",
-                "-i",
-                str(audio),
-                "-stream_loop",
-                "-1",
-                "-i",
-                str(BG_MUSIC),
+                "ffmpeg", "-y",
+                "-i", str(bg_merged),
+                "-framerate", str(host_fps), "-i", str(host_dir / "h_%05d.png"),
+                "-i", str(audio),
+                "-stream_loop", "-1", "-i", str(BG_MUSIC),
                 "-filter_complex",
-                "[0:v]ass=captions.ass[v];[2:a]volume=0.14[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
-                "-map",
-                "[v]",
-                "-map",
-                "[a]",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-shortest",
-                "-movflags",
-                "+faststart",
+                "[0:v][1:v]overlay=x=40:y=H-h-30:shortest=1[ov];"
+                "[ov]ass=captions.ass[v];"
+                "[3:a]volume=0.14[bg];[2:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                "-map", "[v]", "-map", "[a]",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                "-shortest", "-movflags", "+faststart",
                 str(FINAL),
             ],
             cwd=WORK,
         )
     else:
-        log("Combining clips + voice + subtitles (no bg_music.mp3 found)...")
         run(
             [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                "list.txt",
-                "-i",
-                str(audio),
-                "-vf",
-                "ass=captions.ass",
-                "-map",
-                "0:v",
-                "-map",
-                "1:a",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-shortest",
-                "-movflags",
-                "+faststart",
+                "ffmpeg", "-y",
+                "-i", str(bg_merged),
+                "-framerate", str(host_fps), "-i", str(host_dir / "h_%05d.png"),
+                "-i", str(audio),
+                "-filter_complex",
+                "[0:v][1:v]overlay=x=40:y=H-h-30:shortest=1[ov];"
+                "[ov]ass=captions.ass[v]",
+                "-map", "[v]", "-map", "2:a",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                "-shortest", "-movflags", "+faststart",
                 str(FINAL),
             ],
             cwd=WORK,
         )
     log(f"Exported {FINAL}")
+
     
 def upload_to_youtube(plan: dict) -> str:
     creds = Credentials(
@@ -588,7 +645,8 @@ def main() -> None:
     images = generate_images(plan["image_prompts"])
     audio, words, duration = generate_voice_and_subs(plan["script_sentences"])
     durations = scene_durations(plan["script_sentences"], words, duration)
-    render_video(images, durations, audio)
+    render_video(images, durations, audio, words)
+
 
     if os.getenv("SKIP_UPLOAD") != "1":
         upload_to_youtube(plan)
