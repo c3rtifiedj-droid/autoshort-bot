@@ -35,10 +35,15 @@ HORDE_HEADERS = {
     "Client-Agent": "whatif-longform-bot:1.0:anonymous",
 }
 IMAGE_STYLE = (
-    "cinematic, ultra detailed, dramatic lighting, horizontal 16:9 widescreen composition, "
-    "photorealistic, 8k, sharp focus"
+    "2D flat cartoon stickman animation style, clean thick black ink outlines, "
+    "minimalist hand-drawn white stick figure character with expressive face, "
+    "simple colorful flat-shaded background, YouTube explainer animation frame, "
+    "16:9 widescreen, crisp vector art"
 )
-NEGATIVE_PROMPT = "text, letters, watermark, logo, signature, blurry, deformed, low quality, extra limbs"
+NEGATIVE_PROMPT = (
+    "photorealistic, 3d render, realistic human, anime, blurry, watermark, text, "
+    "letters, words, speech bubble, logo, signature, messy sketch"
+)
 
 GOOGLE_BASE = "https://" + "www." + "googleapis" + ".com"
 YT_SCOPES = [
