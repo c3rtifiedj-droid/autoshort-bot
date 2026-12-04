@@ -46,7 +46,7 @@ from googleapiclient.http import MediaFileUpload
 # ----------------------------------------------------------------------------
 # Config
 # ----------------------------------------------------------------------------
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = "en-US-AndrewNeural"
 
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
@@ -118,7 +118,7 @@ Rules:
 """.strip()
 
     resp = client.models.generate_content(
-        model=GEMINI_MODEL,
+        model="gemini-3.5-flash-lite",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
