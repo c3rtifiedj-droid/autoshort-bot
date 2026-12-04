@@ -38,14 +38,10 @@ IMAGE_STYLE = (
     "2D flat vector cartoon animation, bold black outlines, round-headed expressive cartoon character, "
     "bright flat colors, clean 2D background, Infographics Show style"
 )
-
-)
 NEGATIVE_PROMPT = (
-    "photorealistic, 3d render, realistic human, anime, stick figure, basic stickman, "
-    "painterly, gradient shading, blurry, watermark, text, letters, words, speech bubble, "
-    "logo, signature, messy sketch, dark muddy colors"
+    "photorealistic, 3d render, real people, stick figure, basic stickman, blurry, "
+    "watermark, text, letters, words, speech bubble, logo, signature"
 )
-
 
 GOOGLE_BASE = "https://" + "www." + "googleapis" + ".com"
 YT_SCOPES = [
