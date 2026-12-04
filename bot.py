@@ -117,14 +117,24 @@ Rules:
   captions, or logos in the image. No real people or celebrities.
 """.strip()
 
-    resp = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=1.0,
-        ),
-    )
+           resp = None
+    for attempt in range(5):
+        try:
+            resp = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=1.0,
+                ),
+            )
+            break
+        except Exception as e:
+            if attempt == 4:
+                raise
+            log(f"Gemini busy ({e}), retrying in 15s...")
+            time.sleep(15)
+
 
     raw = (resp.text or "").strip()
     raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
