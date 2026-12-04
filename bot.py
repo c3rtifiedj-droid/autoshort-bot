@@ -119,10 +119,12 @@ Rules:
   * Segments 11-20: Medium-term global impact on nature, cities, technology, and humanity (months & years).
   * Segments 21-{NUM_SCENES}: Long-term aftermath, surprising twists, and a memorable final takeaway.
 - Plain spoken English only: no emojis, no stage directions, no chapter headers, no hashtags, no parentheses.
-- Each image prompt: 25-40 words, vividly describing one cinematic, horizontal widescreen (16:9) scene
-  that matches its segment. Describe subject, setting, lighting, mood, camera angle. Never include text,
-  words, captions, or logos in the image. No real people or celebrities.
+- Each image prompt: 25-40 words describing a funny, expressive 2D cartoon stickman explainer scene
+  that visually acts out the narration segment. Feature a simple white stickman character reacting to or
+  demonstrating the scenario against a clean, colorful 2D cartoon background. Never include text, speech
+  bubbles, captions, or numbers in the image.
 """.strip()
+
 
     resp = None
     fallback_models = [
@@ -376,19 +378,32 @@ def scene_durations(sentences: list[str], words, total: float) -> list[float]:
     return [total / len(sentences)] * len(sentences)
 
 def render_video(images: list[Path], durations: list[float], audio: Path) -> None:
-    clip_names = []
+        clip_names = []
     for i, (img, dur) in enumerate(zip(images, durations)):
         frames = max(int(math.ceil(dur * FPS)), FPS)
         clip = f"clip_{i}.mp4"
-        zoom_expr = (
-            f"1+{ZOOM_AMOUNT}*on/{frames}" if i % 2 == 0 else f"1+{ZOOM_AMOUNT}*(1-on/{frames})"
-        )
-        vf = (
-            f"scale=3840:2160:force_original_aspect_ratio=increase:flags=lanczos,"
-            f"crop=3840:2160,setsar=1,"
-            f"zoompan=z='{zoom_expr}'"
-            f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-            f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+        if i % 3 == 0:
+            vf = (
+                f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=2304:1296,setsar=1,"
+                f"zoompan=z='1+0.12*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+            )
+        elif i % 3 == 1:
+            vf = (
+                f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=2304:1296,setsar=1,"
+                f"zoompan=z='1.12':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+            )
+        else:
+            vf = (
+                f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=2304:1296,setsar=1,"
+                f"zoompan=z='1.12':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+            )
+
         )
         log(f"Rendering clip {i + 1}/{len(images)} ({dur:.1f}s)...")
         run(
