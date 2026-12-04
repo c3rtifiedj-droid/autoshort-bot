@@ -29,7 +29,7 @@ WIDTH, HEIGHT, FPS = 1080, 1920, 30
 NUM_SCENES = 5
 ZOOM_AMOUNT = 0.18
 
-HORDE_URL = "https://stablehorde.net" + "/api/v2"
+HORDE_URL = "https://www.stablehorde.net" + "/api/v2"
 HORDE_HEADERS = {
     "apikey": os.getenv("HORDE_API_KEY", "0000000000"),
     "Client-Agent": "whatif-shorts-bot:1.0:anonymous",
@@ -40,7 +40,7 @@ IMAGE_STYLE = (
 )
 NEGATIVE_PROMPT = "text, letters, watermark, logo, signature, blurry, deformed, low quality, extra limbs"
 
-GOOGLE_BASE = "https://googleapis.com"
+GOOGLE_BASE = "https:/www./googleapis.com"
 YT_SCOPES = [
     GOOGLE_BASE + "/auth/youtube.upload",
     GOOGLE_BASE + "/auth/youtube.force-ssl",
@@ -170,7 +170,7 @@ def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     full_prompt = f"{prompt}, {IMAGE_STYLE}"
     encoded = requests.utils.quote(full_prompt)
     seed = random.randint(1, 999_999_999)
-    base = "https://pollinations.ai" + "/prompt/"
+    base = "https://www.pollinations.ai" + "/prompt/"
     url = f"{base}{encoded}?width=1080&height=1920&seed={seed}&nologo=true&model=flux"
     r = requests.get(url, timeout=90)
     r.raise_for_status()
