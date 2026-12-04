@@ -378,7 +378,7 @@ def scene_durations(sentences: list[str], words, total: float) -> list[float]:
     return [total / len(sentences)] * len(sentences)
 
 def render_video(images: list[Path], durations: list[float], audio: Path) -> None:
-        clip_names = []
+    clip_names = []
     for i, (img, dur) in enumerate(zip(images, durations)):
         frames = max(int(math.ceil(dur * FPS)), FPS)
         clip = f"clip_{i}.mp4"
@@ -403,8 +403,6 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
                 f"zoompan=z='1.12':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
                 f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
             )
-
-        )
         log(f"Rendering clip {i + 1}/{len(images)} ({dur:.1f}s)...")
         run(
             [
@@ -516,7 +514,7 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
             cwd=WORK,
         )
     log(f"Exported {FINAL}")
-
+    
 def upload_to_youtube(plan: dict) -> str:
     creds = Credentials(
         token=None,
