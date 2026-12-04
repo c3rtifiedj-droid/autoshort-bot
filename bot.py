@@ -40,7 +40,8 @@ IMAGE_STYLE = (
 )
 NEGATIVE_PROMPT = "text, letters, watermark, logo, signature, blurry, deformed, low quality, extra limbs"
 
-GOOGLE_BASE = "https://googleapis.com"
+GOOGLE_BASE = "https://" + "www" + ".googleapis.com"
+
 
 
 YT_SCOPES = [
