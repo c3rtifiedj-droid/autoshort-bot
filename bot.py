@@ -4,6 +4,7 @@ import base64
 import json
 import math
 import os
+import random
 import re
 import subprocess
 import sys
@@ -50,7 +51,9 @@ ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "work"
 FINAL = ROOT / "final.mp4"
 HISTORY_FILE = ROOT / "history.txt"
-BG_MUSIC = ROOT / "bg_music.mp3"
+BG_TRACKS = list(ROOT.glob("bg_*.mp3"))
+BG_MUSIC = random.choice(BG_TRACKS) if BG_TRACKS else ROOT / "bg_music.mp3"
+
 
 
 def log(msg: str) -> None:
