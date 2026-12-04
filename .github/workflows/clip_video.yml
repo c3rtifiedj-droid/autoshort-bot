@@ -1,0 +1,36 @@
+name: Clip Video Into Shorts
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: 'YouTube video URL (or path in repo) to clip into Shorts'
+        required: true
+        type: string
+      num_clips:
+        description: 'How many Shorts to extract (1-5)'
+        required: false
+        default: '3'
+        type: string
+
+jobs:
+  clip-and-post:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install FFmpeg, yt-dlp, and Python packages
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install google-genai yt-dlp google-api-python-client google-auth
+      - name: Extract Clips and Post Shorts
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_SHORTS_REFRESH_TOKEN: ${{ secrets.YT_SHORTS_REFRESH_TOKEN }}
+          VIDEO_SOURCE: ${{ inputs.video_url }}
+          NUM_CLIPS: ${{ inputs.num_clips }}
+        run: python clipper_bot.py
