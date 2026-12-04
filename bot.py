@@ -738,10 +738,14 @@ def main() -> None:
     render_video(images, durations, audio, words)
 
 
-    if os.getenv("SKIP_UPLOAD") != "1":
-        upload_to_youtube(plan)
+        if os.getenv("SKIP_UPLOAD") != "1":
+        video_id = upload_to_youtube(plan)
         save_history(plan["title"])
         log("Saved topic to history.txt")
+
+        if Path("clipper_bot.py").exists():
+            log("Auto-clipping full video into 3 Shorts...")
+            run([sys.executable, "clipper_bot.py", str(FINAL)])
 
 if __name__ == "__main__":
     main()
