@@ -25,25 +25,22 @@ from googleapiclient.http import MediaFileUpload
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = "en-US-AndrewNeural"
 
-WIDTH, HEIGHT, FPS = 1080, 1920, 30
-NUM_SCENES = 5
-ZOOM_AMOUNT = 0.18
+WIDTH, HEIGHT, FPS = 1920, 1080, 30
+NUM_SCENES = 28
+ZOOM_AMOUNT = 0.14
 
 HORDE_URL = "https://" + "stablehorde.net" + "/api/v2"
 HORDE_HEADERS = {
     "apikey": os.getenv("HORDE_API_KEY", "0000000000"),
-    "Client-Agent": "whatif-shorts-bot:1.0:anonymous",
+    "Client-Agent": "whatif-longform-bot:1.0:anonymous",
 }
 IMAGE_STYLE = (
-    "cinematic, ultra detailed, dramatic lighting, vertical composition, "
+    "cinematic, ultra detailed, dramatic lighting, horizontal 16:9 widescreen composition, "
     "photorealistic, 8k, sharp focus"
 )
 NEGATIVE_PROMPT = "text, letters, watermark, logo, signature, blurry, deformed, low quality, extra limbs"
 
-GOOGLE_BASE = "https://" + "www" + ".googleapis.com"
-
-
-
+GOOGLE_BASE = "https://" + "www." + "googleapis" + ".com"
 YT_SCOPES = [
     GOOGLE_BASE + "/auth/youtube.upload",
     GOOGLE_BASE + "/auth/youtube.force-ssl",
@@ -56,17 +53,14 @@ HISTORY_FILE = ROOT / "history.txt"
 BG_TRACKS = list(ROOT.glob("bg_*.mp3"))
 BG_MUSIC = random.choice(BG_TRACKS) if BG_TRACKS else ROOT / "bg_music.mp3"
 
-
 def log(msg: str) -> None:
     print(f"[bot] {msg}", flush=True)
-
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
     proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if proc.returncode != 0:
         print(proc.stderr[-4000:], file=sys.stderr)
         raise RuntimeError(f"Command failed: {' '.join(cmd[:4])} ...")
-
 
 def load_history() -> list[str]:
     if HISTORY_FILE.exists():
@@ -77,12 +71,10 @@ def load_history() -> list[str]:
         ]
     return []
 
-
 def save_history(title: str) -> None:
     past = load_history()
     past.append(title)
     HISTORY_FILE.write_text("\n".join(past[-200:]) + "\n", encoding="utf-8")
-
 
 def generate_content_plan(topic: str | None) -> dict:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
@@ -101,25 +93,30 @@ def generate_content_plan(topic: str | None) -> dict:
     )
 
     prompt = f"""
-You write viral YouTube Shorts for a 'What If' channel. {topic_line}{avoid_block}
+You write deep-dive, documentary-style full-length YouTube videos for a 'What If' channel. {topic_line}{avoid_block}
 
 Return ONLY a JSON object (no markdown) with exactly these keys:
 {{
   "title": "Catchy 'What If ...?' title, max 90 characters",
-  "description": "2-3 sentence YouTube description that ends with a call to subscribe",
+  "description": "3-4 sentence YouTube description summarizing the episode and ending with a call to subscribe",
   "pinned_comment": "A short, engaging question for the comments section to spark debate",
   "tags": ["10 to 15 relevant tags without the # symbol"],
-  "script_sentences": ["exactly 5 narration sentences"],
-  "image_prompts": ["exactly 5 detailed image prompts, one per sentence, in the same order"]
+  "script_sentences": ["exactly {NUM_SCENES} detailed multi-sentence narration segments"],
+  "image_prompts": ["exactly {NUM_SCENES} detailed widescreen image prompts, one per segment, in the same order"]
 }}
 
 Rules:
-- The 5 sentences together should be 105-120 words (about 45 seconds spoken). Sentence 1 must be a
-  strong hook; sentence 5 must be a punchy, memorable ending.
-- Plain spoken English only: no emojis, no stage directions, no hashtags, no parentheses.
-- Each image prompt: 25-45 words, vividly describing one cinematic, vertical (9:16) scene that matches
-  its sentence. Describe subject, setting, lighting, mood, camera angle. Never include text, words,
-  captions, or logos in the image. No real people or celebrities.
+- Total word count across all {NUM_SCENES} narration segments MUST be between 950 and 1,450 words
+  (about 6.5 to 9.5 minutes spoken at normal narration speed).
+- Structure the story like a mini-documentary:
+  * Segments 1-3: Dramatic hook and premise setup.
+  * Segments 4-10: Immediate physical, scientific, or historical chain reaction (first hours & days).
+  * Segments 11-20: Medium-term global impact on nature, cities, technology, and humanity (months & years).
+  * Segments 21-{NUM_SCENES}: Long-term aftermath, surprising twists, and a memorable final takeaway.
+- Plain spoken English only: no emojis, no stage directions, no chapter headers, no hashtags, no parentheses.
+- Each image prompt: 25-40 words, vividly describing one cinematic, horizontal widescreen (16:9) scene
+  that matches its segment. Describe subject, setting, lighting, mood, camera angle. Never include text,
+  words, captions, or logos in the image. No real people or celebrities.
 """.strip()
 
     resp = None
@@ -155,7 +152,7 @@ Rules:
     prompts = [str(p).strip() for p in data.get("image_prompts", [])]
     if len(sentences) != NUM_SCENES or len(prompts) != NUM_SCENES:
         raise ValueError(
-            f"Gemini returned {len(sentences)} sentences / {len(prompts)} prompts; expected {NUM_SCENES}."
+            f"Gemini returned {len(sentences)} segments / {len(prompts)} prompts; expected {NUM_SCENES}."
         )
 
     data["script_sentences"] = sentences
@@ -168,19 +165,17 @@ Rules:
     data["description"] = str(data.get("description", "")).strip()
     return data
 
-
 def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     full_prompt = f"{prompt}, {IMAGE_STYLE}"
     encoded = requests.utils.quote(full_prompt)
     seed = random.randint(1, 999_999_999)
     base = "https://" + "image.pollinations.ai" + "/prompt/"
-    url = f"{base}{encoded}?width=1080&height=1920&seed={seed}&nologo=true&model=flux"
+    url = f"{base}{encoded}?width=1920&height=1080&seed={seed}&nologo=true&model=flux"
     r = requests.get(url, timeout=90)
     r.raise_for_status()
     if len(r.content) < 5000:
         raise RuntimeError("Pollinations returned an empty or invalid image.")
     out_path.write_bytes(r.content)
-
 
 def _horde_generate_once(prompt: str, out_path: Path) -> None:
     payload = {
@@ -188,8 +183,8 @@ def _horde_generate_once(prompt: str, out_path: Path) -> None:
         "params": {
             "sampler_name": "k_euler_a",
             "cfg_scale": 7,
-            "width": 384,
-            "height": 640,
+            "width": 640,
+            "height": 384,
             "steps": 20,
             "karras": True,
             "n": 1,
@@ -250,7 +245,6 @@ def _horde_generate_once(prompt: str, out_path: Path) -> None:
     data = requests.get(img, timeout=120).content if img.startswith("http") else base64.b64decode(img)
     out_path.write_bytes(data)
 
-
 def generate_image(index: int, prompt: str) -> Path:
     out = WORK / f"img_{index}.jpg"
     for attempt in range(1, 3):
@@ -268,9 +262,8 @@ def generate_image(index: int, prompt: str) -> Path:
     log(f"Image {index + 1}/{NUM_SCENES}: done via AI Horde.")
     return out
 
-
 def generate_images(prompts: list[str]) -> list[Path]:
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         return list(pool.map(lambda ip: generate_image(*ip), enumerate(prompts)))
 async def _tts(text: str, mp3_path: Path) -> list[tuple[str, float, float]]:
     try:
@@ -288,7 +281,6 @@ async def _tts(text: str, mp3_path: Path) -> list[tuple[str, float, float]]:
                 end = start + chunk["duration"] / 1e7
                 words.append((chunk["text"], start, end))
     return words
-
 
 def probe_duration(path: Path) -> float:
     out = subprocess.run(
@@ -308,8 +300,7 @@ def probe_duration(path: Path) -> float:
     ).stdout.strip()
     return float(out)
 
-
-def _group_words(words: list[tuple[str, float, float]], max_words: int = 3):
+def _group_words(words: list[tuple[str, float, float]], max_words: int = 5):
     groups, cur = [], []
     for w in words:
         cur.append(w)
@@ -327,14 +318,12 @@ def _group_words(words: list[tuple[str, float, float]], max_words: int = 3):
         captions.append((start, max(end, start + 0.2), text))
     return captions
 
-
 def _ass_time(t: float) -> str:
     cs = int(round(t * 100))
     h, cs = divmod(cs, 360_000)
     m, cs = divmod(cs, 6000)
     s, cs = divmod(cs, 100)
     return f"{h}:{m:02}:{s:02}.{cs:02}"
-
 
 def write_subtitles(captions, ass_path: Path) -> None:
     header = f"""[Script Info]
@@ -345,7 +334,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,96,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,8,3,5,60,60,0,1
+Style: Default,Arial,62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,80,80,60,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -359,7 +348,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 f"Dialogue: 0,{_ass_time(s)},{_ass_time(e)},Default,,0,0,0,,{pop}\\c{color}}}{text}\n"
             )
 
-
 def generate_voice_and_subs(sentences: list[str]):
     text = " ".join(sentences)
     mp3 = WORK / "voice.mp3"
@@ -367,9 +355,8 @@ def generate_voice_and_subs(sentences: list[str]):
     duration = probe_duration(mp3)
     captions = _group_words(words)
     write_subtitles(captions, WORK / "captions.ass")
-    log(f"Voiceover: {duration:.1f}s, {len(words)} word timings.")
+    log(f"Voiceover: {duration:.1f}s ({duration / 60:.1f} mins), {len(words)} word timings.")
     return mp3, words, duration
-
 
 def scene_durations(sentences: list[str], words, total: float) -> list[float]:
     counts = [len(s.split()) for s in sentences]
@@ -383,7 +370,6 @@ def scene_durations(sentences: list[str], words, total: float) -> list[float]:
         return [max(bounds[i + 1] - bounds[i], 1.0) for i in range(len(counts))]
     return [total / len(sentences)] * len(sentences)
 
-
 def render_video(images: list[Path], durations: list[float], audio: Path) -> None:
     clip_names = []
     for i, (img, dur) in enumerate(zip(images, durations)):
@@ -393,8 +379,8 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
             f"1+{ZOOM_AMOUNT}*on/{frames}" if i % 2 == 0 else f"1+{ZOOM_AMOUNT}*(1-on/{frames})"
         )
         vf = (
-            f"scale=2160:3840:force_original_aspect_ratio=increase:flags=lanczos,"
-            f"crop=2160:3840,setsar=1,"
+            f"scale=3840:2160:force_original_aspect_ratio=increase:flags=lanczos,"
+            f"crop=3840:2160,setsar=1,"
             f"zoompan=z='{zoom_expr}'"
             f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
             f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
@@ -415,9 +401,9 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
                 "-c:v",
                 "libx264",
                 "-preset",
-                "medium",
+                "veryfast",
                 "-crf",
-                "18",
+                "20",
                 "-an",
                 clip,
             ],
@@ -428,7 +414,7 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
     (WORK / "list.txt").write_text("".join(f"file '{c}'\n" for c in clip_names))
 
     if BG_MUSIC.exists():
-        log("Combining clips + voice + background music + pop captions...")
+        log("Combining clips + voice + background music + subtitles...")
         run(
             [
                 "ffmpeg",
@@ -454,7 +440,7 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
                 "-c:v",
                 "libx264",
                 "-preset",
-                "medium",
+                "veryfast",
                 "-crf",
                 "20",
                 "-pix_fmt",
@@ -471,7 +457,7 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
             cwd=WORK,
         )
     else:
-        log("Combining clips + voice + pop captions (no bg_music.mp3 found)...")
+        log("Combining clips + voice + subtitles (no bg_music.mp3 found)...")
         run(
             [
                 "ffmpeg",
@@ -493,7 +479,7 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
                 "-c:v",
                 "libx264",
                 "-preset",
-                "medium",
+                "veryfast",
                 "-crf",
                 "20",
                 "-pix_fmt",
@@ -511,12 +497,11 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
         )
     log(f"Exported {FINAL}")
 
-
 def upload_to_youtube(plan: dict) -> str:
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-                token_uri="https://" + "oauth2" + ".googleapis.com" + "/token",
+        token_uri="https://" + "oauth2." + "googleapis" + ".com/token",
         client_id=os.environ["YT_CLIENT_ID"],
         client_secret=os.environ["YT_CLIENT_SECRET"],
         scopes=YT_SCOPES,
@@ -524,14 +509,14 @@ def upload_to_youtube(plan: dict) -> str:
     creds.refresh(Request())
     youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
 
-    tags, total = ["Shorts", "WhatIf"], 12
+    tags, total = ["WhatIf", "Science", "Documentary"], 28
     for t in plan["tags"]:
         if total + len(t) + 1 > 450:
             break
         tags.append(t)
         total += len(t) + 1
 
-    description = f"{plan['description']}\n\n#Shorts #WhatIf " + " ".join(f"#{t}" for t in tags[:6])
+    description = f"{plan['description']}\n\n#WhatIf " + " ".join(f"#{t}" for t in tags[:6])
     privacy = os.getenv("YT_PRIVACY", "public")
 
     body = {
@@ -574,7 +559,6 @@ def upload_to_youtube(plan: dict) -> str:
 
     return video_id
 
-
 def main() -> None:
     WORK.mkdir(parents=True, exist_ok=True)
     topic = sys.argv[1] if len(sys.argv) > 1 else None
@@ -593,6 +577,6 @@ def main() -> None:
         save_history(plan["title"])
         log("Saved topic to history.txt")
 
-
 if __name__ == "__main__":
     main()
+
