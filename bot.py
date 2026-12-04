@@ -515,7 +515,7 @@ def upload_to_youtube(plan: dict) -> str:
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-        token_uri="https://googleapis.com",
+                token_uri="https://" + "oauth2" + ".googleapis.com" + "/token",
         client_id=os.environ["YT_CLIENT_ID"],
         client_secret=os.environ["YT_CLIENT_SECRET"],
         scopes=YT_SCOPES,
