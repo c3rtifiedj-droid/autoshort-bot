@@ -13,7 +13,7 @@ Env vars:
   GEMINI_API_KEY                                  (required)
   YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN (required unless SKIP_UPLOAD=1)
 Optional env vars:
-  GEMINI_MODEL (default gemini-2.5-flash), YT_PRIVACY (public|unlisted|private, default public),
+  GEMINI_MODEL (default gemini-3.5-flash-lite), YT_PRIVACY (public|unlisted|private, default public),
   HORDE_CONCURRENCY (default 2), SKIP_UPLOAD=1 (just render final.mp4)
 
 Usage:
