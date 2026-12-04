@@ -31,17 +31,16 @@ ZOOM_AMOUNT = 0.18
 
 HORDE_URL = "https://stablehorde.net" + "/api/v2"
 HORDE_HEADERS = {
-    "apikey": "0000000000",
+    "apikey": os.getenv("HORDE_API_KEY", "0000000000"),
     "Client-Agent": "whatif-shorts-bot:1.0:anonymous",
 }
-HORDE_CONCURRENCY = int(os.getenv("HORDE_CONCURRENCY", "2"))
 IMAGE_STYLE = (
     "cinematic, ultra detailed, dramatic lighting, vertical composition, "
     "photorealistic, 8k, sharp focus"
 )
 NEGATIVE_PROMPT = "text, letters, watermark, logo, signature, blurry, deformed, low quality, extra limbs"
 
-GOOGLE_BASE = "https://www.googleapis.com"
+GOOGLE_BASE = "https://googleapis.com"
 YT_SCOPES = [
     GOOGLE_BASE + "/auth/youtube.upload",
     GOOGLE_BASE + "/auth/youtube.force-ssl",
@@ -53,7 +52,6 @@ FINAL = ROOT / "final.mp4"
 HISTORY_FILE = ROOT / "history.txt"
 BG_TRACKS = list(ROOT.glob("bg_*.mp3"))
 BG_MUSIC = random.choice(BG_TRACKS) if BG_TRACKS else ROOT / "bg_music.mp3"
-
 
 
 def log(msg: str) -> None:
@@ -69,7 +67,11 @@ def run(cmd: list[str], cwd: Path | None = None) -> None:
 
 def load_history() -> list[str]:
     if HISTORY_FILE.exists():
-        return [line.strip() for line in HISTORY_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [
+            line.strip()
+            for line in HISTORY_FILE.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
     return []
 
 
@@ -85,7 +87,9 @@ def generate_content_plan(topic: str | None) -> dict:
     avoid_block = ""
     if past_topics and not topic:
         recent = ", ".join(past_topics[-40:])
-        avoid_block = f"\nIMPORTANT: Do NOT repeat or closely resemble any of these past video titles: {recent}"
+        avoid_block = (
+            f"\nIMPORTANT: Do NOT repeat or closely resemble any of these past video titles: {recent}"
+        )
 
     topic_line = (
         f'The topic is: "{topic}".'
@@ -116,10 +120,17 @@ Rules:
 """.strip()
 
     resp = None
-    for attempt in range(5):
+    fallback_models = [
+        GEMINI_MODEL,
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-3-flash-preview",
+    ]
+    for attempt in range(8):
+        model_name = fallback_models[attempt % len(fallback_models)]
         try:
             resp = client.models.generate_content(
-                model=GEMINI_MODEL,
+                model=model_name,
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
@@ -128,10 +139,10 @@ Rules:
             )
             break
         except Exception as e:
-            if attempt == 4:
+            if attempt == 7:
                 raise
-            log(f"Gemini busy ({e}), retrying in 15s...")
-            time.sleep(15)
+            log(f"{model_name} busy ({e}), trying next model in 10s...")
+            time.sleep(10)
 
     raw = (resp.text or "").strip()
     raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
@@ -147,21 +158,36 @@ Rules:
     data["script_sentences"] = sentences
     data["image_prompts"] = prompts
     data["title"] = str(data["title"]).strip()[:95]
-    data["pinned_comment"] = str(data.get("pinned_comment", "What would you do in this scenario?")).strip()
+    data["pinned_comment"] = str(
+        data.get("pinned_comment", "What would you do in this scenario?")
+    ).strip()
     data["tags"] = [str(t).lstrip("#").strip() for t in data.get("tags", []) if str(t).strip()]
     data["description"] = str(data.get("description", "")).strip()
     return data
 
+
+def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
+    full_prompt = f"{prompt}, {IMAGE_STYLE}"
+    encoded = requests.utils.quote(full_prompt)
+    seed = random.randint(1, 999_999_999)
+    base = "https://pollinations.ai" + "/prompt/"
+    url = f"{base}{encoded}?width=1080&height=1920&seed={seed}&nologo=true&model=flux"
+    r = requests.get(url, timeout=90)
+    r.raise_for_status()
+    if len(r.content) < 5000:
+        raise RuntimeError("Pollinations returned an empty or invalid image.")
+    out_path.write_bytes(r.content)
+
+
 def _horde_generate_once(prompt: str, out_path: Path) -> None:
     payload = {
-
         "prompt": f"{prompt}, {IMAGE_STYLE} ### {NEGATIVE_PROMPT}",
         "params": {
             "sampler_name": "k_euler_a",
             "cfg_scale": 7,
-            "width": 576,
-            "height": 1024,
-            "steps": 28,
+            "width": 384,
+            "height": 640,
+            "steps": 20,
             "karras": True,
             "n": 1,
         },
@@ -172,7 +198,12 @@ def _horde_generate_once(prompt: str, out_path: Path) -> None:
 
     request_id = None
     for attempt in range(1, 7):
-        r = requests.post(f"{HORDE_URL}/generate/async", json=payload, headers=HORDE_HEADERS, timeout=60)
+        r = requests.post(
+            f"{HORDE_URL}/generate/async",
+            json=payload,
+            headers=HORDE_HEADERS,
+            timeout=60,
+        )
         if r.status_code == 202:
             request_id = r.json()["id"]
             break
@@ -185,7 +216,11 @@ def _horde_generate_once(prompt: str, out_path: Path) -> None:
     while time.time() < deadline:
         time.sleep(6)
         try:
-            chk = requests.get(f"{HORDE_URL}/generate/check/{request_id}", headers=HORDE_HEADERS, timeout=30).json()
+            chk = requests.get(
+                f"{HORDE_URL}/generate/check/{request_id}",
+                headers=HORDE_HEADERS,
+                timeout=30,
+            ).json()
         except (requests.RequestException, ValueError):
             continue
         if chk.get("faulted"):
@@ -193,40 +228,47 @@ def _horde_generate_once(prompt: str, out_path: Path) -> None:
         if chk.get("done"):
             break
     else:
-        requests.delete(f"{HORDE_URL}/generate/status/{request_id}", headers=HORDE_HEADERS, timeout=30)
+        requests.delete(
+            f"{HORDE_URL}/generate/status/{request_id}",
+            headers=HORDE_HEADERS,
+            timeout=30,
+        )
         raise TimeoutError("AI Horde job timed out.")
 
-    status = requests.get(f"{HORDE_URL}/generate/status/{request_id}", headers=HORDE_HEADERS, timeout=60).json()
+    status = requests.get(
+        f"{HORDE_URL}/generate/status/{request_id}",
+        headers=HORDE_HEADERS,
+        timeout=60,
+    ).json()
     gens = status.get("generations") or []
     if not gens:
         raise RuntimeError("AI Horde returned no generations.")
     img = gens[0]["img"]
-    if img.startswith("http"):
-        data = requests.get(img, timeout=120).content
-    else:
-        data = base64.b64decode(img)
+    data = requests.get(img, timeout=120).content if img.startswith("http") else base64.b64decode(img)
     out_path.write_bytes(data)
 
 
 def generate_image(index: int, prompt: str) -> Path:
-    out = WORK / f"img_{index}.webp"
-    for attempt in range(1, 4):
+    out = WORK / f"img_{index}.jpg"
+    for attempt in range(1, 3):
         try:
-            log(f"Image {index + 1}/{NUM_SCENES}: requesting (attempt {attempt})...")
-            _horde_generate_once(prompt, out)
+            log(f"Image {index + 1}/{NUM_SCENES}: requesting Pollinations (attempt {attempt})...")
+            _pollinations_generate_once(prompt, out)
             log(f"Image {index + 1}/{NUM_SCENES}: done.")
             return out
         except Exception as e:
-            log(f"Image {index + 1}: failed ({e})")
-            time.sleep(10)
-    raise RuntimeError(f"Image {index + 1} failed after 3 attempts.")
+            log(f"Image {index + 1} Pollinations failed ({e}), retrying...")
+            time.sleep(4)
+
+    log(f"Image {index + 1}/{NUM_SCENES}: falling back to AI Horde...")
+    _horde_generate_once(prompt, out)
+    log(f"Image {index + 1}/{NUM_SCENES}: done via AI Horde.")
+    return out
 
 
 def generate_images(prompts: list[str]) -> list[Path]:
-    with ThreadPoolExecutor(max_workers=HORDE_CONCURRENCY) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         return list(pool.map(lambda ip: generate_image(*ip), enumerate(prompts)))
-
-
 async def _tts(text: str, mp3_path: Path) -> list[tuple[str, float, float]]:
     try:
         comm = edge_tts.Communicate(text, VOICE, boundary="WordBoundary")
@@ -247,7 +289,16 @@ async def _tts(text: str, mp3_path: Path) -> list[tuple[str, float, float]]:
 
 def probe_duration(path: Path) -> float:
     out = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=nw=1:nk=1",
+            str(path),
+        ],
         capture_output=True,
         text=True,
         check=True,
@@ -301,7 +352,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for i, (s, e, text) in enumerate(captions):
             color = "&H00FFFF&" if i % 2 == 0 else "&HFFFFFF&"
             pop = r"{\fscx85\fscy85\t(0,70,\fscx105\fscy105)\t(70,140,\fscx100\fscy100)"
-            f.write(f"Dialogue: 0,{_ass_time(s)},{_ass_time(e)},Default,,0,0,0,,{pop}\\c{color}}}{text}\n")
+            f.write(
+                f"Dialogue: 0,{_ass_time(s)},{_ass_time(e)},Default,,0,0,0,,{pop}\\c{color}}}{text}\n"
+            )
 
 
 def generate_voice_and_subs(sentences: list[str]):
@@ -313,6 +366,8 @@ def generate_voice_and_subs(sentences: list[str]):
     write_subtitles(captions, WORK / "captions.ass")
     log(f"Voiceover: {duration:.1f}s, {len(words)} word timings.")
     return mp3, words, duration
+
+
 def scene_durations(sentences: list[str], words, total: float) -> list[float]:
     counts = [len(s.split()) for s in sentences]
     if len(words) == sum(counts):
@@ -331,7 +386,9 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
     for i, (img, dur) in enumerate(zip(images, durations)):
         frames = max(int(math.ceil(dur * FPS)), FPS)
         clip = f"clip_{i}.mp4"
-        zoom_expr = f"1+{ZOOM_AMOUNT}*on/{frames}" if i % 2 == 0 else f"1+{ZOOM_AMOUNT}*(1-on/{frames})"
+        zoom_expr = (
+            f"1+{ZOOM_AMOUNT}*on/{frames}" if i % 2 == 0 else f"1+{ZOOM_AMOUNT}*(1-on/{frames})"
+        )
         vf = (
             f"scale=2160:3840:force_original_aspect_ratio=increase:flags=lanczos,"
             f"crop=2160:3840,setsar=1,"
@@ -342,9 +399,24 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
         log(f"Rendering clip {i + 1}/{len(images)} ({dur:.1f}s)...")
         run(
             [
-                "ffmpeg", "-y", "-i", str(img), "-vf", vf,
-                "-frames:v", str(frames), "-r", str(FPS),
-                "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an", clip,
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(img),
+                "-vf",
+                vf,
+                "-frames:v",
+                str(frames),
+                "-r",
+                str(FPS),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "medium",
+                "-crf",
+                "18",
+                "-an",
+                clip,
             ],
             cwd=WORK,
         )
@@ -356,16 +428,41 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
         log("Combining clips + voice + background music + pop captions...")
         run(
             [
-                "ffmpeg", "-y",
-                "-f", "concat", "-safe", "0", "-i", "list.txt",
-                "-i", str(audio),
-                "-stream_loop", "-1", "-i", str(BG_MUSIC),
+                "ffmpeg",
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                "list.txt",
+                "-i",
+                str(audio),
+                "-stream_loop",
+                "-1",
+                "-i",
+                str(BG_MUSIC),
                 "-filter_complex",
                 "[0:v]ass=captions.ass[v];[2:a]volume=0.14[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
-                "-map", "[v]", "-map", "[a]",
-                "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k",
-                "-shortest", "-movflags", "+faststart",
+                "-map",
+                "[v]",
+                "-map",
+                "[a]",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "medium",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "-movflags",
+                "+faststart",
                 str(FINAL),
             ],
             cwd=WORK,
@@ -374,14 +471,37 @@ def render_video(images: list[Path], durations: list[float], audio: Path) -> Non
         log("Combining clips + voice + pop captions (no bg_music.mp3 found)...")
         run(
             [
-                "ffmpeg", "-y",
-                "-f", "concat", "-safe", "0", "-i", "list.txt",
-                "-i", str(audio),
-                "-vf", "ass=captions.ass",
-                "-map", "0:v", "-map", "1:a",
-                "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k",
-                "-shortest", "-movflags", "+faststart",
+                "ffmpeg",
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                "list.txt",
+                "-i",
+                str(audio),
+                "-vf",
+                "ass=captions.ass",
+                "-map",
+                "0:v",
+                "-map",
+                "1:a",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "medium",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "-movflags",
+                "+faststart",
                 str(FINAL),
             ],
             cwd=WORK,
@@ -393,7 +513,7 @@ def upload_to_youtube(plan: dict) -> str:
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-        token_uri="https://googleapis.com" + "/token",
+        token_uri="https://www.googleapis.com" + "/token",
         client_id=os.environ["YT_CLIENT_ID"],
         client_secret=os.environ["YT_CLIENT_SECRET"],
         scopes=YT_SCOPES,
