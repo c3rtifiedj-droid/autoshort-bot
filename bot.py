@@ -149,7 +149,7 @@ Rules:
     data["title"] = str(data["title"]).strip()[:95]
     data["pinned_comment"] = str(data.get("pinned_comment", "What would you do in this scenario?")).strip()
     data["tags"] = [str(t).lstrip("#").strip() for t in data.get("tags", []) if str(t).strip()]
-        data["description"] = str(data.get("description", "")).strip()
+    data["description"] = str(data.get("description", "")).strip()
     return data
 
 def _horde_generate_once(prompt: str, out_path: Path) -> None:
