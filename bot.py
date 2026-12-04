@@ -35,15 +35,17 @@ HORDE_HEADERS = {
     "Client-Agent": "whatif-longform-bot:1.0:anonymous",
 }
 IMAGE_STYLE = (
-    "2D flat cartoon stickman animation style, clean thick black ink outlines, "
-    "minimalist hand-drawn white stick figure character with expressive face, "
-    "simple colorful flat-shaded background, YouTube explainer animation frame, "
-    "16:9 widescreen, crisp vector art"
+    "2D flat vector cartoon animation frame in the style of IFOLOGY and The Infographics Show, "
+    "bold clean uniform black outlines, simplified stylized cartoon characters with round heads "
+    "and expressive wide cartoon eyes, bright saturated flat colors with minimal cel shading, "
+    "clean uncluttered 2D background, humorous exaggerated poses, 16:9 widescreen, crisp digital illustration"
 )
 NEGATIVE_PROMPT = (
-    "photorealistic, 3d render, realistic human, anime, blurry, watermark, text, "
-    "letters, words, speech bubble, logo, signature, messy sketch"
+    "photorealistic, 3d render, realistic human, anime, stick figure, basic stickman, "
+    "painterly, gradient shading, blurry, watermark, text, letters, words, speech bubble, "
+    "logo, signature, messy sketch, dark muddy colors"
 )
+
 
 GOOGLE_BASE = "https://" + "www." + "googleapis" + ".com"
 YT_SCOPES = [
@@ -94,37 +96,49 @@ def generate_content_plan(topic: str | None) -> dict:
     topic_line = (
         f'The topic is: "{topic}".'
         if topic
-        else "Pick a fresh, surprising, highly clickable 'What If' topic (science, space, history, nature, or tech)."
+        else (
+            "Pick an addictive, viral, high-CTR 'What If' topic built for the YouTube algorithm. "
+            "Prioritize fun, relatable human chaos, bizarre superpowers, money/society experiments, "
+            "weird body/mind scenarios, or wild everyday 'what ifs' (for example: 'What If You Never Slept Again?', "
+            "'What If Everyone Got $10 Million Tomorrow?', 'What If Gravity Turned Off for 10 Seconds?', "
+            "'What If You Only Ate One Food Forever?', 'What If All Laws Disappeared for 24 Hours?', "
+            "'What If Animals Could Suddenly Talk?'). Avoid dry textbook astronomy or boring lectures."
+        )
     )
 
     prompt = f"""
-You write deep-dive, documentary-style full-length YouTube videos for a 'What If' channel. {topic_line}{avoid_block}
+You are a viral YouTube strategist and comedy-explainer scriptwriter for a massive cartoon stickman
+'What If' channel (similar to The Infographics Show, Meet Arnold, and Casually Explained).
+{topic_line}{avoid_block}
 
 Return ONLY a JSON object (no markdown) with exactly these keys:
 {{
-  "title": "Catchy 'What If ...?' title, max 90 characters",
-  "description": "3-4 sentence YouTube description summarizing the episode and ending with a call to subscribe",
-  "pinned_comment": "A short, engaging question for the comments section to spark debate",
-  "tags": ["10 to 15 relevant tags without the # symbol"],
-  "script_sentences": ["exactly {NUM_SCENES} detailed multi-sentence narration segments"],
-  "image_prompts": ["exactly {NUM_SCENES} detailed widescreen image prompts, one per segment, in the same order"]
+  "title": "Ultra-clickable curiosity-gap 'What If ...?' title, strictly 35 to 58 characters",
+  "description": "3-4 sentence engaging YouTube description teasing the craziest moment in the video and ending with a call to subscribe",
+  "pinned_comment": "A fun, polarizing 'would you rather' or debate question to flood the comments",
+  "tags": ["12 to 15 high-volume YouTube search & browse tags without the # symbol"],
+  "script_sentences": ["exactly {NUM_SCENES} fast-paced, entertaining narration segments"],
+  "image_prompts": ["exactly {NUM_SCENES} funny, expressive cartoon stickman scene prompts, one per segment"]
 }}
 
-Rules:
+Algorithm & Retention Rules:
 - Total word count across all {NUM_SCENES} narration segments MUST be between 950 and 1,450 words
-  (about 6.5 to 9.5 minutes spoken at normal narration speed).
-- Structure the story like a mini-documentary:
-  * Segments 1-3: Dramatic hook and premise setup.
-  * Segments 4-10: Immediate physical, scientific, or historical chain reaction (first hours & days).
-  * Segments 11-20: Medium-term global impact on nature, cities, technology, and humanity (months & years).
-  * Segments 21-{NUM_SCENES}: Long-term aftermath, surprising twists, and a memorable final takeaway.
+  (about 6.5 to 9.5 minutes spoken).
+- Tone: Fun, witty, high-energy, conversational storytelling. Talk directly to the viewer ("you").
+  Use humor, absurd real-life examples, and vivid imagery instead of dry scientific jargon.
+- Retention pacing (keep viewers hooked so they don't click off):
+  * Segment 1 (The 15-Second Hook): Drop the viewer straight into the chaos immediately—no slow intros,
+    no "welcome back to the channel."
+  * Segments 2-8 (Fun Escalation): Show the hilarious or shocking first-hour consequences on normal people.
+  * Segments 9-18 (The Spiral): Escalate into wild society-wide, financial, or survival chaos, dropping
+    mini-cliffhangers ("Wait until you see what happens on Day 7...") to keep retention high.
+  * Segments 19-{NUM_SCENES} (The Insane Twist & Payoff): Deliver the wildest final outcome and a punchy ending.
 - Plain spoken English only: no emojis, no stage directions, no chapter headers, no hashtags, no parentheses.
-- Each image prompt: 25-40 words describing a funny, expressive 2D cartoon stickman explainer scene
-  that visually acts out the narration segment. Feature a simple white stickman character reacting to or
-  demonstrating the scenario against a clean, colorful 2D cartoon background. Never include text, speech
-  bubbles, captions, or numbers in the image.
+- - Each image prompt: 25-40 words describing a funny, expressive 2D flat-vector cartoon scene
+  (like IFOLOGY or The Infographics Show) that visually acts out the narration segment. Describe
+  stylized round-headed cartoon characters with exaggerated facial expressions reacting to the scenario
+  against a bright, clean 2D background. Never include text, speech bubbles, captions, or numbers.
 """.strip()
-
 
     resp = None
     fallback_models = [
@@ -141,7 +155,7 @@ Rules:
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    temperature=1.0,
+                    temperature=1.05,
                 ),
             )
             break
@@ -164,9 +178,9 @@ Rules:
 
     data["script_sentences"] = sentences
     data["image_prompts"] = prompts
-    data["title"] = str(data["title"]).strip()[:95]
+    data["title"] = str(data["title"]).strip()[:70]
     data["pinned_comment"] = str(
-        data.get("pinned_comment", "What would you do in this scenario?")
+        data.get("pinned_comment", "Would you survive this? Be honest in the comments!")
     ).strip()
     data["tags"] = [str(t).lstrip("#").strip() for t in data.get("tags", []) if str(t).strip()]
     data["description"] = str(data.get("description", "")).strip()
@@ -445,25 +459,6 @@ def _draw_stickman_overlay(frame_idx: int, fps: int, is_speaking: bool):
     return img
     
 def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
-    total_dur = sum(durations)
-    speak_spans = [(w[1], w[2]) for w in (words or [])]
-
-    def _is_speaking(sec: float) -> bool:
-        for s, e in speak_spans:
-            if s - 0.04 <= sec <= e + 0.04:
-                return True
-        return not speak_spans
-
-    host_dir = WORK / "host_frames"
-    host_dir.mkdir(exist_ok=True)
-    host_fps = 15
-    host_total = int(math.ceil(total_dur * host_fps))
-    log(f"Animating {host_total} stickman character frames...")
-    for f_idx in range(host_total):
-        sec = f_idx / host_fps
-        frame_img = _draw_stickman_overlay(f_idx, host_fps, _is_speaking(sec))
-        frame_img.save(host_dir / f"h_{f_idx:05d}.png")
-
     xfade_dur = 0.45
     clip_paths = []
     for i, (img, dur) in enumerate(zip(images, durations)):
@@ -474,21 +469,21 @@ def render_video(images: list[Path], durations: list[float], audio: Path, words=
             vf = (
                 f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1+0.10*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f"zoompan=z='1+0.12*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                 f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
             )
         elif i % 3 == 1:
             vf = (
                 f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1.10':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
+                f"zoompan=z='1.12':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
                 f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
             )
         else:
             vf = (
                 f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1.10':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
+                f"zoompan=z='1.12':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
                 f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
             )
         log(f"Rendering scene {i + 1}/{len(images)} ({dur:.1f}s)...")
@@ -530,19 +525,17 @@ def render_video(images: list[Path], durations: list[float], audio: Path, words=
         ]
     )
 
-    log("Compositing animated stickman host, subtitles, and audio...")
+    log("Combining scenes, subtitles, and audio...")
     if BG_MUSIC.exists():
         run(
             [
                 "ffmpeg", "-y",
                 "-i", str(bg_merged),
-                "-framerate", str(host_fps), "-i", str(host_dir / "h_%05d.png"),
                 "-i", str(audio),
                 "-stream_loop", "-1", "-i", str(BG_MUSIC),
                 "-filter_complex",
-                "[0:v][1:v]overlay=x=40:y=H-h-30:shortest=1[ov];"
-                "[ov]ass=captions.ass[v];"
-                "[3:a]volume=0.14[bg];[2:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                "[0:v]ass=captions.ass[v];"
+                "[2:a]volume=0.14[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
                 "-map", "[v]", "-map", "[a]",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k",
@@ -556,12 +549,9 @@ def render_video(images: list[Path], durations: list[float], audio: Path, words=
             [
                 "ffmpeg", "-y",
                 "-i", str(bg_merged),
-                "-framerate", str(host_fps), "-i", str(host_dir / "h_%05d.png"),
                 "-i", str(audio),
-                "-filter_complex",
-                "[0:v][1:v]overlay=x=40:y=H-h-30:shortest=1[ov];"
-                "[ov]ass=captions.ass[v]",
-                "-map", "[v]", "-map", "2:a",
+                "-vf", "ass=captions.ass",
+                "-map", "0:v", "-map", "1:a",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k",
                 "-shortest", "-movflags", "+faststart",
@@ -571,7 +561,91 @@ def render_video(images: list[Path], durations: list[float], audio: Path, words=
         )
     log(f"Exported {FINAL}")
 
-    
+
+def generate_thumbnail(plan: dict, fallback_img: Path) -> Path:
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    thumb_path = WORK / "thumbnail.jpg"
+    raw_bg = WORK / "thumb_raw.jpg"
+
+    thumb_prompt = (
+        f"Extreme close-up 2D vector cartoon reaction scene on the right side of the frame illustrating: "
+        f"{plan['image_prompts'][0]}. Wide shocked eyes, dramatic lighting, vivid saturated colors, "
+        f"clean uncluttered background on the left third of the image, bold black outlines, no text"
+    )
+    try:
+        _pollinations_generate_once(thumb_prompt, raw_bg)
+        bg = Image.open(raw_bg).convert("RGB")
+    except Exception:
+        bg = Image.open(fallback_img).convert("RGB")
+
+    bg = ImageOps.fit(bg, (1280, 720), method=Image.Resampling.LANCZOS)
+    draw = ImageDraw.Draw(bg, "RGBA")
+
+    # Left-side vignette for crisp text readability
+    for x in range(680):
+        alpha = int(225 * (1 - x / 680))
+        draw.line([(x, 0), (x, 720)], fill=(12, 14, 22, alpha))
+
+    # Thin outer comic frame
+    draw.rectangle([8, 8, 1271, 711], outline=(255, 215, 0, 220), width=8)
+
+    font_big = None
+    font_tag = None
+    for fp in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ):
+        if Path(fp).exists():
+            font_big = ImageFont.truetype(fp, 96)
+            font_tag = ImageFont.truetype(fp, 44)
+            break
+    if font_big is None:
+        font_big = ImageFont.load_default()
+        font_tag = font_big
+
+    # Top "WHAT IF?!" pill badge
+    draw.rounded_rectangle([55, 65, 365, 138], radius=16, fill=(225, 35, 45, 255), outline=(0, 0, 0, 255), width=5)
+    draw.text((82, 76), "WHAT IF?!", font=font_tag, fill=(255, 255, 255, 255))
+
+    # Extract 2-3 punchy keywords (skip "What If") so thumbnail complements rather than repeats title
+    clean_words = [
+        w for w in plan["title"].upper().replace("?", "").split()
+        if w not in ("WHAT", "IF", "THE", "A", "AN", "TO", "FOR", "IN")
+    ][:4]
+
+    lines, cur = [], []
+    for w in clean_words:
+        cur.append(w)
+        if len(" ".join(cur)) > 10:
+            if len(cur) > 1:
+                cur.pop()
+                lines.append(" ".join(cur))
+                cur = [w]
+            else:
+                lines.append(" ".join(cur))
+                cur = []
+    if cur:
+        lines.append(" ".join(cur))
+    lines = lines[:3]
+
+    y = 185
+    for idx, line in enumerate(lines):
+        color = (255, 225, 35, 255) if idx % 2 == 1 else (255, 255, 255, 255)
+        draw.text(
+            (55, y),
+            line,
+            font=font_big,
+            fill=color,
+            stroke_width=9,
+            stroke_fill=(0, 0, 0, 255),
+        )
+        y += 120
+
+    bg.save(thumb_path, format="JPEG", quality=93)
+    log(f"Generated thumbnail: {thumb_path}")
+    return thumb_path
+   
 def upload_to_youtube(plan: dict) -> str:
     creds = Credentials(
         token=None,
@@ -615,6 +689,16 @@ def upload_to_youtube(plan: dict) -> str:
 
     video_id = resp["id"]
     log(f"Uploaded video ID: {video_id}")
+    
+    try:
+        thumb_file = generate_thumbnail(plan, WORK / "img_0.jpg")
+        youtube.thumbnails().set(
+            videoId=video_id,
+            media_body=MediaFileUpload(str(thumb_file), mimetype="image/jpeg"),
+        ).execute()
+        log("Uploaded custom thumbnail.")
+    except Exception as e:
+        log(f"Could not upload thumbnail (skipping): {e}")
 
     try:
         youtube.commentThreads().insert(
