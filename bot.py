@@ -40,7 +40,8 @@ IMAGE_STYLE = (
 )
 NEGATIVE_PROMPT = "text, letters, watermark, logo, signature, blurry, deformed, low quality, extra limbs"
 
-GOOGLE_BASE = "https://" + "://googleapis.com"
+GOOGLE_BASE = "https://googleapis.com"
+
 
 YT_SCOPES = [
     GOOGLE_BASE + "/auth/youtube.upload",
@@ -514,7 +515,7 @@ def upload_to_youtube(plan: dict) -> str:
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-        token_uri="https://" + "://googleapis.com" + "/token",
+        token_uri="https://googleapis.com",
         client_id=os.environ["YT_CLIENT_ID"],
         client_secret=os.environ["YT_CLIENT_SECRET"],
         scopes=YT_SCOPES,
