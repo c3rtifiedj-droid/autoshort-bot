@@ -205,7 +205,7 @@ def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
     if not (CF_ACCOUNT_ID and CF_API_TOKEN):
         raise RuntimeError("CF_ACCOUNT_ID / CF_API_TOKEN not set.")
-    base = "https://" + "https://cloudflare.com" + "/client/v4/accounts/"
+    base = "https://" + "api." + "cloudflare" + ".com/client/v4/accounts/"
     url = f"{base}{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     r = requests.post(
         url,
