@@ -33,12 +33,59 @@ CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "").strip()
 CF_API_TOKEN = os.getenv("CF_API_TOKEN", "").strip()
 HF_TOKEN = os.getenv("HF_TOKEN", "").strip()
 
+NUM_SCENES = 48
+
 IMAGE_STYLE = (
-    "minimalist low-poly 3D toon-shaded animation still, pitch-black spherical stickman head and black stick limbs "
-    "with a crisp white sticker outline around the character, simple white dot eyes and white cartoon mouth, "
-    "wearing a teal cylindrical hoodie, clean low-poly 3D geometric room or park background with soft shadows, "
-    "Unity 3D indie animation aesthetic, 16:9 widescreen"
+    "flat 2D vector cartoon background art, minimalist geometric shapes, clean solid colors with subtle cel shading, "
+    "modern indie YouTube storytime animation style, dramatic moody lighting, empty floor and stage space in the foreground, "
+    "no people, no characters, no text, no watermark, 16:9 widescreen"
 )
+
+def generate_plan(past_topics: list[str]) -> dict:
+    avoid = "\n".join(f"- {t}" for t in past_topics[-40:]) or "- None yet"
+    prompt = f"""
+You are the writer and animation director for a viral 2D stickman 'What If' YouTube channel (like OTHERWISE).
+Create an original, gripping 2nd-person ('you') story where an ordinary teenager suddenly wakes up with an impossible power or ability in real life.
+
+Do NOT repeat any of these past topics:
+{avoid}
+
+Story structure rules:
+1. Hook immediately in Scene 1 with a vivid, relatable struggle (working at your family's struggling diner/shop, getting humiliated at school, hiding a secret debt).
+2. Trigger the power through a sudden high-stakes near-miss or crisis.
+3. Show 3 escalating trials: testing the power in secret, a public rematch against a bully/rival, and a high-stakes final showdown.
+4. Mix tight narration with short, punchy spoken dialogue.
+5. Break the story into EXACTLY {NUM_SCENES} fast-paced shots (each narration line should be 12-18 words so every shot lasts ~3-4 seconds).
+
+Return ONLY valid JSON with this exact schema:
+{{
+  "title": "What If You ... in Real Life?",
+  "thumbnail_text": "3 TO 4 WORD ALL-CAPS HOOK (e.g. WOKE UP WITH HAKI.)",
+  "description": "2-3 sentence engaging YouTube description + hashtags",
+  "pinned_comment": "A fun question asking viewers how they would use this power",
+  "scenes": [
+    {{
+      "narration": "12-18 word spoken line for this 3-4 second shot.",
+      "bg_prompt": "Flat 2D vector background description ONLY (location, lighting, props). NO people or characters.",
+      "pose": "walking | running | talking | shocked | punching | sitting",
+      "x_pos": "left | center | right",
+      "camera": "wide | closeup"
+    }}
+  ]
+}}
+"""
+    resp = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+        config={"response_mime_type": "application/json"},
+    )
+    data = json.loads(resp.text)
+    scenes = data.get("scenes", [])[:NUM_SCENES]
+    while len(scenes) < NUM_SCENES:
+        scenes.append(scenes[-1].copy())
+    data["scenes"] = scenes
+    return data
+
 NEGATIVE_PROMPT = (
     "photorealistic, detailed human skin, anime, 2D flat sketch, complex textures, blurry, "
     "watermark, text, letters, words, speech bubble, logo, signature"
