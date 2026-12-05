@@ -201,7 +201,6 @@ def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
         raise RuntimeError("Pollinations returned an empty image.")
     _save_16x9(r.content, out_path, trim_bottom=True)
 
-
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
     if not (CF_ACCOUNT_ID and CF_API_TOKEN):
         raise RuntimeError("CF_ACCOUNT_ID / CF_API_TOKEN not set.")
@@ -213,10 +212,10 @@ def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
         json={"prompt": f"{prompt}, {IMAGE_STYLE}", "steps": 6},
         timeout=90,
     )
-    r.raise_for_status()
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
     b64_img = r.json()["result"]["image"]
     _save_16x9(base64.b64decode(b64_img), out_path, trim_bottom=False)
-
 
 def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
     if not HF_TOKEN:
@@ -230,7 +229,6 @@ def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
     )
     r.raise_for_status()
     _save_16x9(r.content, out_path, trim_bottom=False)
-
 
 def generate_image(index: int, prompt: str) -> Path:
     out = WORK / f"img_{index}.jpg"
@@ -269,8 +267,11 @@ def generate_image(index: int, prompt: str) -> Path:
 
 
 def generate_images(prompts: list[str]) -> list[Path]:
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        return list(pool.map(lambda ip: generate_image(*ip), enumerate(prompts)))
+    paths = []
+    for idx, prompt in enumerate(prompts):
+        paths.append(generate_image(idx, prompt))
+        time.sleep(1.5)
+    return paths
 
 async def _tts(text: str, mp3_path: Path) -> list[tuple[str, float, float]]:
     try:
