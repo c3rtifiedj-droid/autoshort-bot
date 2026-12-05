@@ -29,11 +29,10 @@ WIDTH, HEIGHT, FPS = 1920, 1080, 30
 NUM_SCENES = 20
 ZOOM_AMOUNT = 0.14
 
-HORDE_URL = "https://" + "stablehorde.net" + "/api/v2"
-HORDE_HEADERS = {
-    "apikey": os.getenv("HORDE_API_KEY", "0000000000"),
-    "Client-Agent": "whatif-longform-bot:1.0:anonymous",
-}
+CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "").strip()
+CF_API_TOKEN = os.getenv("CF_API_TOKEN", "").strip()
+HF_TOKEN = os.getenv("HF_TOKEN", "").strip()
+
 IMAGE_STYLE = (
     "minimalist low-poly 3D toon-shaded animation still, pitch-black spherical stickman head and black stick limbs "
     "with a crisp white sticker outline around the character, simple white dot eyes and white cartoon mouth, "
@@ -179,115 +178,100 @@ STORYTELLING & VISUAL RULES:
 
 
 
-def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
+def _save_16x9(raw_bytes: bytes, out_path: Path, trim_bottom: bool = False) -> None:
     from io import BytesIO
     from PIL import Image, ImageOps
 
+    img = Image.open(BytesIO(raw_bytes)).convert("RGB")
+    if trim_bottom:
+        w, h = img.size
+        img = img.crop((0, 0, w, int(h * 0.92)))
+    img = ImageOps.fit(img, (WIDTH, HEIGHT), method=Image.Resampling.LANCZOS)
+    img.save(out_path, format="JPEG", quality=92)
+
+def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     full_prompt = f"{prompt}, {IMAGE_STYLE}"
     encoded = requests.utils.quote(full_prompt)
     seed = random.randint(1, 999_999_999)
     base = "https://" + "image.pollinations.ai" + "/prompt/"
     url = f"{base}{encoded}?width=1280&height=768&seed={seed}&nologo=true&enhance=false"
-    r = requests.get(url, timeout=90)
+    r = requests.get(url, timeout=60)
     r.raise_for_status()
     if len(r.content) < 5000:
-        raise RuntimeError("Pollinations returned an empty or invalid image.")
+        raise RuntimeError("Pollinations returned an empty image.")
+    _save_16x9(r.content, out_path, trim_bottom=True)
 
-    img = Image.open(BytesIO(r.content)).convert("RGB")
-    w, h = img.size
-    # Trim bottom 8% to remove any corner watermark, then fit cleanly to 16:9 (1920x1080)
-    img = img.crop((0, 0, w, int(h * 0.92)))
-    img = ImageOps.fit(img, (1920, 1080), method=Image.Resampling.LANCZOS)
-    img.save(out_path, format="JPEG", quality=92)
 
-def _horde_generate_once(prompt: str, out_path: Path) -> None:
-    payload = {
-        "prompt": f"{prompt}, {IMAGE_STYLE} ### {NEGATIVE_PROMPT}",
-        "params": {
-            "sampler_name": "k_euler_a",
-            "cfg_scale": 7,
-            "width": 640,
-            "height": 384,
-            "steps": 20,
-            "karras": True,
-            "n": 1,
-        },
-        "nsfw": False,
-        "censor_nsfw": True,
-        "r2": True,
-    }
+def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
+    if not (CF_ACCOUNT_ID and CF_API_TOKEN):
+        raise RuntimeError("CF_ACCOUNT_ID / CF_API_TOKEN not set.")
+    base = "https://" + "https://cloudflare.com" + "/client/v4/accounts/"
+    url = f"{base}{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    r = requests.post(
+        url,
+        headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+        json={"prompt": f"{prompt}, {IMAGE_STYLE}", "steps": 6},
+        timeout=90,
+    )
+    r.raise_for_status()
+    b64_img = r.json()["result"]["image"]
+    _save_16x9(base64.b64decode(b64_img), out_path, trim_bottom=False)
 
-    request_id = None
-    for attempt in range(1, 7):
-        r = requests.post(
-            f"{HORDE_URL}/generate/async",
-            json=payload,
-            headers=HORDE_HEADERS,
-            timeout=60,
-        )
-        if r.status_code == 202:
-            request_id = r.json()["id"]
-            break
-        log(f"  Horde submit returned {r.status_code}: {r.text[:200]} (retry {attempt}/6)")
-        time.sleep(10 * attempt)
-    if not request_id:
-        raise RuntimeError("Could not submit job to AI Horde.")
 
-    deadline = time.time() + 15 * 60
-    while time.time() < deadline:
-        time.sleep(6)
-        try:
-            chk = requests.get(
-                f"{HORDE_URL}/generate/check/{request_id}",
-                headers=HORDE_HEADERS,
-                timeout=30,
-            ).json()
-        except (requests.RequestException, ValueError):
-            continue
-        if chk.get("faulted"):
-            raise RuntimeError("AI Horde job faulted.")
-        if chk.get("done"):
-            break
-    else:
-        requests.delete(
-            f"{HORDE_URL}/generate/status/{request_id}",
-            headers=HORDE_HEADERS,
-            timeout=30,
-        )
-        raise TimeoutError("AI Horde job timed out.")
+def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
+    if not HF_TOKEN:
+        raise RuntimeError("HF_TOKEN not set.")
+    url = "https://" + "router.huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+    r = requests.post(
+        url,
+        headers={"Authorization": f"Bearer {HF_TOKEN}"},
+        json={"inputs": f"{prompt}, {IMAGE_STYLE}", "parameters": {"width": 1280, "height": 720}},
+        timeout=90,
+    )
+    r.raise_for_status()
+    _save_16x9(r.content, out_path, trim_bottom=False)
 
-    status = requests.get(
-        f"{HORDE_URL}/generate/status/{request_id}",
-        headers=HORDE_HEADERS,
-        timeout=60,
-    ).json()
-    gens = status.get("generations") or []
-    if not gens:
-        raise RuntimeError("AI Horde returned no generations.")
-    img = gens[0]["img"]
-    data = requests.get(img, timeout=120).content if img.startswith("http") else base64.b64decode(img)
-    out_path.write_bytes(data)
 
 def generate_image(index: int, prompt: str) -> Path:
     out = WORK / f"img_{index}.jpg"
-    for attempt in range(1, 3):
-        try:
-            log(f"Image {index + 1}/{NUM_SCENES}: requesting Pollinations (attempt {attempt})...")
-            _pollinations_generate_once(prompt, out)
-            log(f"Image {index + 1}/{NUM_SCENES}: done.")
-            return out
-        except Exception as e:
-            log(f"Image {index + 1} Pollinations failed ({e}), retrying...")
-            time.sleep(4)
 
-    log(f"Image {index + 1}/{NUM_SCENES}: falling back to AI Horde...")
-    _horde_generate_once(prompt, out)
-    log(f"Image {index + 1}/{NUM_SCENES}: done via AI Horde.")
-    return out
+    try:
+        log(f"Image {index + 1}/{NUM_SCENES}: requesting Pollinations...")
+        _pollinations_generate_once(prompt, out)
+        log(f"Image {index + 1}/{NUM_SCENES}: done via Pollinations.")
+        return out
+    except Exception as e:
+        log(f"Image {index + 1}: Pollinations skipped ({e})")
+
+    if CF_ACCOUNT_ID and CF_API_TOKEN:
+        for attempt in range(1, 4):
+            try:
+                log(f"Image {index + 1}/{NUM_SCENES}: requesting Cloudflare FLUX (attempt {attempt})...")
+                _cloudflare_generate_once(prompt, out)
+                log(f"Image {index + 1}/{NUM_SCENES}: done via Cloudflare.")
+                return out
+            except Exception as e:
+                log(f"Image {index + 1}: Cloudflare error ({e}), retrying...")
+                time.sleep(5)
+
+    if HF_TOKEN:
+        for attempt in range(1, 4):
+            try:
+                log(f"Image {index + 1}/{NUM_SCENES}: requesting Hugging Face FLUX (attempt {attempt})...")
+                _huggingface_generate_once(prompt, out)
+                log(f"Image {index + 1}/{NUM_SCENES}: done via Hugging Face.")
+                return out
+            except Exception as e:
+                log(f"Image {index + 1}: Hugging Face error ({e}), retrying...")
+                time.sleep(8)
+
+    raise RuntimeError(f"Image {index + 1} failed across all free providers.")
+
 
 def generate_images(prompts: list[str]) -> list[Path]:
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         return list(pool.map(lambda ip: generate_image(*ip), enumerate(prompts)))
+
 async def _tts(text: str, mp3_path: Path) -> list[tuple[str, float, float]]:
     try:
         comm = edge_tts.Communicate(text, VOICE, boundary="WordBoundary")
