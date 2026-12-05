@@ -13,7 +13,7 @@ import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlunsplit
 
 import edge_tts
 import requests
@@ -114,6 +114,8 @@ Return ONLY valid JSON with this exact schema:
     )
     data = json.loads(resp.text)
     scenes = data.get("scenes", [])[:NUM_SCENES]
+    if not scenes:
+        raise RuntimeError("Gemini returned an empty scenes list.")
     while len(scenes) < NUM_SCENES:
         scenes.append(scenes[-1].copy())
     data["scenes"] = scenes
@@ -126,14 +128,22 @@ Return ONLY valid JSON with this exact schema:
 def _save_16x9(raw_bytes: bytes, out_path: Path) -> None:
     tmp = out_path.with_suffix(".raw")
     tmp.write_bytes(raw_bytes)
-    with Image.open(tmp) as im:
-        im = im.convert("RGB").resize((1360, 765), Image.Resampling.LANCZOS)
-        im.save(out_path, format="JPEG", quality=92)
-    tmp.unlink(missing_ok=True)
+    try:
+        with Image.open(tmp) as im:
+            im = im.convert("RGB").resize((1360, 765), Image.Resampling.LANCZOS)
+            im.save(out_path, format="JPEG", quality=92)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
-    url = "https://api." + "https://cloudflare.com" + CF_ACCOUNT_ID + "/ai/run/@cf/black-forest-labs/flux-1-schnell"
+        url = urlunsplit((
+        "https",
+        "api." + "cloudflare.com",
+        f"/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell",
+        "",
+        "",
+    ))
     headers = {"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"}
     payload = {"prompt": f"{prompt}, {IMAGE_STYLE}", "num_steps": 4}
     r = requests.post(url, headers=headers, json=payload, timeout=90)
@@ -147,9 +157,15 @@ def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
 
 
 def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
-    url = "https://" + "router.huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+    url = urlunsplit((
+        "https",
+        "router.huggingface.co",
+        "/hf-inference/models/stabilityai/stable-diffusion-xl-base-1.0",
+        "",
+        "",
+    ))
     headers = {"Authorization": f"Bearer {HF_TOKEN}", "Content-Type": "application/json"}
-    payload = {"inputs": f"{prompt}, {IMAGE_STYLE}", "parameters": {"width": 1280, "height": 720, "num_inference_steps": 4}}
+    payload = {"inputs": f"{prompt}, {IMAGE_STYLE}"}
     r = requests.post(url, headers=headers, json=payload, timeout=90)
     if r.status_code != 200:
         raise RuntimeError(f"Hugging Face returned {r.status_code}: {r.text[:150]}")
@@ -159,7 +175,13 @@ def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
 def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     seed = random.randint(1, 999_999_999)
     full_prompt = quote(f"{prompt}, {IMAGE_STYLE}")
-    url = "https://" + "image.pollinations.ai" + f"/prompt/{full_prompt}?width=1280&height=720&seed={seed}&nologo=true&enhance=false"
+    url = urlunsplit((
+        "https",
+        "image.pollinations.ai",
+        f"/prompt/{full_prompt}",
+        f"width=1280&height=720&seed={seed}&nologo=true&enhance=false",
+        "",
+    ))
     r = requests.get(url, timeout=90)
     if r.status_code != 200:
         raise RuntimeError(f"{r.status_code} {r.reason}")
@@ -182,7 +204,7 @@ def generate_background(index: int, prompt: str) -> Path:
     if HF_TOKEN:
         for attempt in range(1, 3):
             try:
-                log(f"BG {index + 1}/{NUM_SCENES}: requesting Hugging Face FLUX (attempt {attempt})...")
+                log(f"BG {index + 1}/{NUM_SCENES}: requesting Hugging Face SDXL (attempt {attempt})...")
                 _huggingface_generate_once(prompt, out)
                 return out
             except Exception as e:
@@ -207,7 +229,7 @@ def generate_background(index: int, prompt: str) -> Path:
 
 def generate_all_backgrounds(scenes: list[dict]) -> list[Path]:
     with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = [pool.submit(generate_background, i, s["bg_prompt"]) for i, s in enumerate(scenes)]
+        futures = [pool.submit(generate_background, i, s.get("bg_prompt", "minimalist dark room")) for i, s in enumerate(scenes)]
         return [f.result() for f in futures]
 
 
@@ -218,7 +240,7 @@ async def _tts_async(scenes: list[dict]) -> list[Path]:
     paths = []
     for i, s in enumerate(scenes):
         mp3 = WORK / f"voice_{i}.mp3"
-        text = s["narration"].strip() or "..."
+        text = (s.get("narration") or "...").strip()
         comm = edge_tts.Communicate(text, VOICE, rate="+6%")
         await comm.save(str(mp3))
         paths.append(mp3)
@@ -242,7 +264,7 @@ def _wav_lip_sync_levels(wav_path: Path, fps: int = 24) -> list[float]:
             if not raw:
                 break
             if width == 2:
-                samples = struct.unpack(f"<{len(raw)//2}h", raw)
+                samples = struct.unpack(f"<{len(raw) // 2}h", raw)
                 if channels > 1:
                     samples = samples[::channels]
                 rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples)))
@@ -339,6 +361,7 @@ def draw_stick_character(
     draw.line([(sh_x, sh_y), (hand_x, hand_y)], fill=hoodie_color, width=max(4, int(14 * s)))
     draw.ellipse([hand_x - int(6 * s), hand_y - int(6 * s), hand_x + int(6 * s), hand_y + int(6 * s)], fill=(15, 15, 18))
 
+
 def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_out: Path) -> None:
     wav_path = mp3_path.with_suffix(".wav")
     run(["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "24000", "-ac", "1", str(wav_path)])
@@ -366,6 +389,7 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
         str(clip_out),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    assert proc.stdin is not None
     for f in range(total_frames):
         t = f / FPS
         prog = f / max(1, total_frames - 1)
@@ -380,7 +404,9 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
 
         proc.stdin.write(frame.tobytes())
     proc.stdin.close()
-    proc.wait()
+    if proc.wait() != 0:
+        raise RuntimeError(f"FFmpeg failed encoding {clip_out}")
+
 
 def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) -> None:
     clips = []
@@ -394,6 +420,7 @@ def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) ->
     concat_list.write_text("\n".join(f"file '{c.resolve()}'" for c in clips) + "\n", encoding="utf-8")
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(FINAL)])
     log(f"Rendered final video: {FINAL}")
+
 
 # ---------------------------------------------------------------------------
 # 5. Viral OTHERWISE-Style Thumbnail Generator
@@ -427,15 +454,16 @@ def make_thumbnail(hook_text: str, out_path: Path) -> None:
 
     draw = ImageDraw.Draw(img)
     clean_hook = re.sub(r"[^A-Za-z0-9!?.' ]+", "", hook_text).upper().strip()
-    words = clean_hook.split()[:5]
+    words = clean_hook.split()[:5] or ["WHAT", "IF?"]
     if len(words) <= 2:
         lines = [" ".join(words)]
     else:
         mid = len(words) // 2
         lines = [" ".join(words[:mid]), " ".join(words[mid:])]
 
-    font_path = "/usr/share/fonts/truetype/bebas-neue/BebasNeue-Regular.ttf" if Path("/usr/share/fonts/truetype/bebas-neue/BebasNeue-Regular.ttf").exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-    font_size = 132 if max(len(l) for l in lines) <= 12 else 108
+    bebas = Path("/usr/share/fonts/truetype/bebas-neue/BebasNeue-Regular.ttf")
+    font_path = str(bebas) if bebas.exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    font_size = 132 if max(len(line) for line in lines) <= 12 else 108
     font = ImageFont.truetype(font_path, font_size)
 
     y = 195 if len(lines) == 2 else 260
@@ -448,27 +476,31 @@ def make_thumbnail(hook_text: str, out_path: Path) -> None:
     img.convert("RGB").save(out_path, quality=95)
     log(f"Generated thumbnail: {out_path}")
 
+
 # ---------------------------------------------------------------------------
 # 6. YouTube Upload + Pinned Comment
 # ---------------------------------------------------------------------------
 def get_youtube_service():
+    token_uri = urlunsplit(("https", "oauth2." + "googleapis.com", "/token", "", ""))
+    scope_uri = urlunsplit(("https", "www." + "googleapis.com", "/auth/youtube.force-ssl", "", ""))
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-        token_uri="https://" + "oauth2.googleapis.com" + "/token",
+        token_uri=token_uri,
         client_id=os.environ["YT_CLIENT_ID"],
         client_secret=os.environ["YT_CLIENT_SECRET"],
-        scopes=["https://googleapis.com"],
+        scopes=[scope_uri],
     )
     creds.refresh(Request())
     return build("youtube", "v3", credentials=creds)
+
 
 def upload_to_youtube(plan: dict) -> str:
     yt = get_youtube_service()
     body = {
         "snippet": {
             "title": plan["title"][:100],
-            "description": plan["description"],
+            "description": plan.get("description", ""),
             "tags": ["WhatIf", "Animation", "Anime", "Storytime", "Stickman"],
             "categoryId": "24",
         },
