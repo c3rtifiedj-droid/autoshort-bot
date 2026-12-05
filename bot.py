@@ -678,12 +678,10 @@ def main() -> None:
     audios = generate_voiceovers(plan["scenes"])
     build_full_video(bgs, audios, plan["scenes"])
     make_thumbnail(plan.get("thumbnail_text", plan["title"]), plan.get("thumbnail_scene", plan["title"]), THUMB_PATH)
-
-    upload_to_youtube(plan)
+        upload_to_youtube(plan)
     save_history(plan["title"])
     log("Saved topic to history.txt")
 
-    if Path("clipper_bot.py").exists():
     if Path("clipper_bot.py").exists():
         log("Auto-clipping full video into 3 Shorts...")
         run([sys.executable, "clipper_bot.py", str(FINAL)])
