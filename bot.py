@@ -145,7 +145,7 @@ def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
         "",
     ))
     headers = {"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"}
-    payload = {"prompt": f"{prompt}, {IMAGE_STYLE}", "num_steps": 4}
+    payload = {"prompt": f"{prompt}, {IMAGE_STYLE}", "steps": 4}
     r = requests.post(url, headers=headers, json=payload, timeout=90)
     if r.status_code != 200:
         raise RuntimeError(f"Cloudflare returned {r.status_code}: {r.text[:150]}")
@@ -155,12 +155,11 @@ def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
         raise RuntimeError(f"Cloudflare missing image payload: {str(body)[:150]}")
     _save_16x9(base64.b64decode(b64), out_path)
 
-
 def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
     url = urlunsplit((
         "https",
         "router.huggingface.co",
-        "/hf-inference/models/stabilityai/stable-diffusion-xl-base-1.0",
+        "/together/models/black-forest-labs/FLUX.1-schnell",
         "",
         "",
     ))
@@ -170,7 +169,6 @@ def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
     if r.status_code != 200:
         raise RuntimeError(f"Hugging Face returned {r.status_code}: {r.text[:150]}")
     _save_16x9(r.content, out_path)
-
 
 def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     seed = random.randint(1, 999_999_999)
