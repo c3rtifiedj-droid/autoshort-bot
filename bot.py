@@ -377,6 +377,60 @@ def scene_durations(sentences: list[str], words, total: float) -> list[float]:
         bounds = starts + [total]
         return [max(bounds[i + 1] - bounds[i], 1.0) for i in range(len(counts))]
     return [total / len(sentences)] * len(sentences)
+    
+def stamp_speech_bubbles(image_paths: list[Path], bubbles: list[str]) -> None:
+    if not bubbles:
+        return
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34)
+    except Exception:
+        font = ImageFont.load_default()
+
+    for idx, img_path in enumerate(image_paths):
+        if idx >= len(bubbles):
+            break
+        text = (bubbles[idx] or "").strip()
+        if not text:
+            continue
+
+        im = Image.open(img_path).convert("RGBA")
+        w, h = im.size
+        overlay = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+
+        words = text.split()
+        lines, cur = [], ""
+        for word in words:
+            test = f"{cur} {word}".strip()
+            if len(test) <= 22:
+                cur = test
+            else:
+                if cur:
+                    lines.append(cur)
+                cur = word
+        if cur:
+            lines.append(cur)
+        lines = lines[:3]
+
+        line_h = 42
+        box_w = min(int(w * 0.48), max(220, max(len(l) for l in lines) * 20 + 48))
+        box_h = len(lines) * line_h + 36
+        x0 = w - box_w - 48
+        y0 = 44
+        x1 = x0 + box_w
+        y1 = y0 + box_h
+
+        # Rounded white speech bubble with black border and tail
+        draw.rounded_rectangle([x0, y0, x1, y1], radius=24, fill=(255, 255, 255, 240), outline=(20, 20, 20, 255), width=4)
+        tail = [(x0 + 48, y1 - 2), (x0 + 24, y1 + 26), (x0 + 82, y1 - 2)]
+        draw.polygon(tail, fill=(255, 255, 255, 240))
+        draw.line([tail[0], tail[1], tail[2]], fill=(20, 20, 20, 255), width=4)
+
+        for li, line in enumerate(lines):
+            draw.text((x0 + 24, y0 + 18 + li * line_h), line, fill=(15, 15, 15, 255), font=font)
+
+        out_im = Image.alpha_composite(im, overlay).convert("RGB")
+        out_im.save(img_path, quality=92)
 
 def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
     xfade_dur = 0.45
