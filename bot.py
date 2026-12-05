@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from PIL import Image, ImageDraw, ImageFont
 import asyncio
 import base64
 import json
@@ -11,7 +12,6 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-
 import edge_tts
 import requests
 from google import genai
