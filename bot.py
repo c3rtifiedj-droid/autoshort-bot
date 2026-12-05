@@ -345,8 +345,10 @@ def draw_stick_character(
             foot_y = cy + int(64 * s - max(0.0, st * f) * 0.2)
             _draw_tapered_limb(draw, (cx + int(6 * s * side), hip_y), (knee_x, knee_y), int(11 * s), int(8 * s), (15, 15, 18))
             _draw_tapered_limb(draw, (knee_x, knee_y), (foot_x, foot_y), int(8 * s), int(7 * s), (15, 15, 18))
+            sx0 = min(foot_x - int(8 * s * f), foot_x + int(16 * s * f))
+            sx1 = max(foot_x - int(8 * s * f), foot_x + int(16 * s * f))
             draw.rounded_rectangle(
-                [foot_x - int(8 * s), foot_y - int(4 * s), foot_x + int(16 * s * f), foot_y + int(7 * s)],
+                [sx0, foot_y - int(4 * s), sx1, foot_y + int(7 * s)],
                 radius=max(2, int(4 * s)),
                 fill=hoodie_color,
                 outline=(15, 15, 18),
