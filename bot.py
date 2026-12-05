@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-from PIL import Image, ImageDraw, ImageFont
 import asyncio
 import base64
 import json
@@ -7,39 +6,73 @@ import math
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 import time
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
+
 import edge_tts
 import requests
 from google import genai
 from google.auth.transport.requests import Request
-from google.genai import types
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
+from PIL import Image, ImageDraw, ImageFont
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = "en-US-AndrewNeural"
 
-WIDTH, HEIGHT, FPS = 1920, 1080, 30
-NUM_SCENES = 20
-ZOOM_AMOUNT = 0.14
+WIDTH, HEIGHT, FPS = 1280, 720, 24
+NUM_SCENES = 48
 
 CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "").strip()
 CF_API_TOKEN = os.getenv("CF_API_TOKEN", "").strip()
 HF_TOKEN = os.getenv("HF_TOKEN", "").strip()
 
-NUM_SCENES = 48
+WORK = Path("work")
+WORK.mkdir(exist_ok=True)
+HISTORY_FILE = Path("history.txt")
+FINAL = Path("final.mp4")
+THUMB_PATH = WORK / "thumbnail.jpg"
 
 IMAGE_STYLE = (
     "flat 2D vector cartoon background art, minimalist geometric shapes, clean solid colors with subtle cel shading, "
     "modern indie YouTube storytime animation style, dramatic moody lighting, empty floor and stage space in the foreground, "
     "no people, no characters, no text, no watermark, 16:9 widescreen"
 )
+
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+
+
+def log(msg: str) -> None:
+    print(f"[bot] {msg}", flush=True)
+
+
+def run(cmd: list[str]) -> None:
+    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"Command failed: {' '.join(cmd[:4])} ...\n{res.stderr[-500:]}")
+
+
+# ---------------------------------------------------------------------------
+# 1. Story & Shot List Generation (Gemini)
+# ---------------------------------------------------------------------------
+def load_history() -> list[str]:
+    if not HISTORY_FILE.exists():
+        return []
+    return [line.strip() for line in HISTORY_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def save_history(title: str) -> None:
+    existing = load_history()
+    existing.append(title)
+    HISTORY_FILE.write_text("\n".join(existing[-200:]) + "\n", encoding="utf-8")
+
 
 def generate_plan(past_topics: list[str]) -> dict:
     avoid = "\n".join(f"- {t}" for t in past_topics[-40:]) or "- None yet"
@@ -75,7 +108,7 @@ Return ONLY valid JSON with this exact schema:
 }}
 """
     resp = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
+        model=GEMINI_MODEL,
         contents=prompt,
         config={"response_mime_type": "application/json"},
     )
@@ -86,849 +119,414 @@ Return ONLY valid JSON with this exact schema:
     data["scenes"] = scenes
     return data
 
-NEGATIVE_PROMPT = (
-    "photorealistic, detailed human skin, anime, 2D flat sketch, complex textures, blurry, "
-    "watermark, text, letters, words, speech bubble, logo, signature"
-)
 
-GOOGLE_BASE = "https://" + "www." + "googleapis" + ".com"
-YT_SCOPES = [
-    GOOGLE_BASE + "/auth/youtube.upload",
-    GOOGLE_BASE + "/auth/youtube.force-ssl",
-]
+# ---------------------------------------------------------------------------
+# 2. Free Multi-Provider Background Generator (Cloudflare -> HF -> Pollinations)
+# ---------------------------------------------------------------------------
+def _save_16x9(raw_bytes: bytes, out_path: Path) -> None:
+    tmp = out_path.with_suffix(".raw")
+    tmp.write_bytes(raw_bytes)
+    with Image.open(tmp) as im:
+        im = im.convert("RGB").resize((1360, 765), Image.Resampling.LANCZOS)
+        im.save(out_path, format="JPEG", quality=92)
+    tmp.unlink(missing_ok=True)
 
-ROOT = Path(__file__).resolve().parent
-WORK = ROOT / "work"
-FINAL = ROOT / "final.mp4"
-HISTORY_FILE = ROOT / "history.txt"
-BG_TRACKS = list(ROOT.glob("bg_*.mp3"))
-BG_MUSIC = random.choice(BG_TRACKS) if BG_TRACKS else ROOT / "bg_music.mp3"
-
-def log(msg: str) -> None:
-    print(f"[bot] {msg}", flush=True)
-
-def run(cmd: list[str], cwd: Path | None = None) -> None:
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        print(proc.stderr[-4000:], file=sys.stderr)
-        raise RuntimeError(f"Command failed: {' '.join(cmd[:4])} ...")
-
-def load_history() -> list[str]:
-    if HISTORY_FILE.exists():
-        return [
-            line.strip()
-            for line in HISTORY_FILE.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-    return []
-
-def save_history(title: str) -> None:
-    past = load_history()
-    past.append(title)
-    HISTORY_FILE.write_text("\n".join(past[-200:]) + "\n", encoding="utf-8")
-
-def generate_content_plan(topic: str | None) -> dict:
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    past_topics = load_history()
-    avoid_block = ""
-    if past_topics and not topic:
-        recent = ", ".join(past_topics[-40:])
-        avoid_block = (
-            f"\nIMPORTANT: Do NOT repeat or closely resemble any of these past video titles: {recent}"
-        )
-
-    topic_line = (
-        f'The topic is: "{topic}".'
-        if topic
-        else (
-            "Pick a gripping, high-CTR 'What If You Were Born With...' or superpower-with-a-catch story topic "
-            "(for example: 'What If You Were Born With Infinite Luck?', 'What If You Could Hear Everyone's Thoughts?', "
-            "'What If You Never Felt Physical Pain?', 'What If You Could Pause Time For 10 Seconds A Day?', "
-            "'What If Every Lie You Told Came True?')."
-        )
-    )
-
-    prompt = f"""
-You write viral, emotionally gripping animated 'What If' life-story scripts for YouTube
-(in the exact narrative style of 'What If You Were Born With Infinite Adrenaline?').
-{topic_line}{avoid_block}
-
-Return ONLY valid JSON with these exact keys:
-{{
-  "title": "Catchy 'What If You ...?' title with one capitalized hook word (max 58 chars)",
-  "description": "3-paragraph YouTube description summarizing the story, the emotional twist, and asking a question at the end",
-  "pinned_comment": "A thoughtful, personal question asking viewers what they would do in the protagonist's shoes",
-  "tags": ["12 relevant tags without #"],
-  "script_sentences": ["exactly {NUM_SCENES} narrative story segments"],
-  "image_prompts": ["exactly {NUM_SCENES} low-poly 3D stick-character scene prompts matching segments 1 to {NUM_SCENES}"],
-  "speech_bubbles": ["2 to 4 word character dialogue quote per scene, or '' if silent"]
-}}
-
-STORYTELLING & VISUAL RULES:
-- "script_sentences" MUST be a JSON array of {NUM_SCENES} SEPARATE strings (each 50-70 words,
-  totaling 1,050-1,350 words across all {NUM_SCENES} segments so the video runs 7 to 9.5 minutes).
-- Write in vivid, punchy, present-tense 2nd person ("you"). Use short rhythmic sentences, real-feeling
-  dialogue, and specific ages/milestones (birth, childhood, teenage years, adulthood).
-- Include a recurring symbolic object (like a jar filling with coins or a notebook), two grounded
-  supporting characters with names (e.g., Mom and a partner/friend), a real-world science/psychology
-  fact in the middle, and an emotional twist at the end.
-- Plain spoken English only in script_sentences: no emojis, no stage directions, no chapter headers, no hashtags.
-- Each image_prompts item: 25-35 words describing a minimalist low-poly 3D scene featuring our
-  black-headed stick character with a crisp white sticker outline and teal hoodie (plus supporting
-  characters in purple or black outfits) acting out the scene in a clean low-poly 3D room or park.
-  Never include text or speech bubbles inside image_prompts.
-- "speech_bubbles": JSON array of {NUM_SCENES} short punchy 2-to-4 word quotes matching each scene
-  (e.g., "Front row. I promise.", "Not even close.", or "" if silent).
-""".strip()
-
-    fallback_models = [
-        GEMINI_MODEL,
-        "gemini-3.5-flash",
-        "gemini-3.1-flash-lite-preview",
-        "gemini-3-flash-preview",
-    ]
-    last_err = None
-    for attempt in range(8):
-        model_name = fallback_models[attempt % len(fallback_models)]
-        try:
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.95,
-                ),
-            )
-            raw = re.sub(r"^```(?:json)?|```$", "", (resp.text or "").strip(), flags=re.MULTILINE).strip()
-            data = json.loads(raw)
-
-            sentences = [str(s).strip() for s in data.get("script_sentences", []) if str(s).strip()]
-            prompts = [str(p).strip() for p in data.get("image_prompts", []) if str(p).strip()]
-            bubbles = [str(b).strip() for b in data.get("speech_bubbles", [""] * NUM_SCENES)]
-            if len(sentences) != NUM_SCENES or len(prompts) != NUM_SCENES:
-                raise ValueError(f"Expected {NUM_SCENES} segments/prompts, got {len(sentences)}/{len(prompts)}.")
-
-            data["script_sentences"] = sentences
-            data["image_prompts"] = prompts
-            data["speech_bubbles"] = (bubbles + [""] * NUM_SCENES)[:NUM_SCENES]
-            data["title"] = str(data["title"]).strip()[:75]
-            data["pinned_comment"] = str(data.get("pinned_comment", "Would you want this power?")).strip()
-            data["tags"] = [str(t).lstrip("#").strip() for t in data.get("tags", []) if str(t).strip()]
-            data["description"] = str(data.get("description", "")).strip()
-            return data
-        except Exception as e:
-            last_err = e
-            log(f"{model_name} attempt {attempt + 1}/8 issue ({e}), retrying in 10s...")
-            time.sleep(10)
-
-    raise RuntimeError(f"Failed to generate story plan: {last_err}")
-
-
-
-def _save_16x9(raw_bytes: bytes, out_path: Path, trim_bottom: bool = False) -> None:
-    from io import BytesIO
-    from PIL import Image, ImageOps
-
-    img = Image.open(BytesIO(raw_bytes)).convert("RGB")
-    if trim_bottom:
-        w, h = img.size
-        img = img.crop((0, 0, w, int(h * 0.92)))
-    img = ImageOps.fit(img, (WIDTH, HEIGHT), method=Image.Resampling.LANCZOS)
-    img.save(out_path, format="JPEG", quality=92)
-
-def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
-    full_prompt = f"{prompt}, {IMAGE_STYLE}"
-    encoded = requests.utils.quote(full_prompt)
-    seed = random.randint(1, 999_999_999)
-    base = "https://" + "image.pollinations.ai" + "/prompt/"
-    url = f"{base}{encoded}?width=1280&height=768&seed={seed}&nologo=true&enhance=false"
-    r = requests.get(url, timeout=60)
-    r.raise_for_status()
-    if len(r.content) < 5000:
-        raise RuntimeError("Pollinations returned an empty image.")
-    _save_16x9(r.content, out_path, trim_bottom=True)
 
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
-    if not (CF_ACCOUNT_ID and CF_API_TOKEN):
-        raise RuntimeError("CF_ACCOUNT_ID / CF_API_TOKEN not set.")
-    base = "https://" + "api." + "cloudflare" + ".com/client/v4/accounts/"
-    url = f"{base}{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    r = requests.post(
-        url,
-        headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
-        json={"prompt": f"{prompt}, {IMAGE_STYLE}", "steps": 6},
-        timeout=90,
-    )
+    url = f"https://cloudflare.com{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    headers = {"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"}
+    payload = {"prompt": f"{prompt}, {IMAGE_STYLE}", "num_steps": 4}
+    r = requests.post(url, headers=headers, json=payload, timeout=90)
     if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
-    b64_img = r.json()["result"]["image"]
-    _save_16x9(base64.b64decode(b64_img), out_path, trim_bottom=False)
+        raise RuntimeError(f"Cloudflare returned {r.status_code}: {r.text[:150]}")
+    body = r.json()
+    b64 = body.get("result", {}).get("image")
+    if not b64:
+        raise RuntimeError(f"Cloudflare missing image payload: {str(body)[:150]}")
+    _save_16x9(base64.b64decode(b64), out_path)
+
 
 def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
-    if not HF_TOKEN:
-        raise RuntimeError("HF_TOKEN not set.")
-    url = "https://" + "router.huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
-    r = requests.post(
-        url,
-        headers={"Authorization": f"Bearer {HF_TOKEN}"},
-        json={"inputs": f"{prompt}, {IMAGE_STYLE}", "parameters": {"width": 1280, "height": 720}},
-        timeout=90,
-    )
-    r.raise_for_status()
-    _save_16x9(r.content, out_path, trim_bottom=False)
+    url = "https://huggingface.co"
+    headers = {"Authorization": f"Bearer {HF_TOKEN}", "Content-Type": "application/json"}
+    payload = {"inputs": f"{prompt}, {IMAGE_STYLE}", "parameters": {"width": 1280, "height": 720, "num_inference_steps": 4}}
+    r = requests.post(url, headers=headers, json=payload, timeout=90)
+    if r.status_code != 200:
+        raise RuntimeError(f"Hugging Face returned {r.status_code}: {r.text[:150]}")
+    _save_16x9(r.content, out_path)
 
-def generate_image(index: int, prompt: str) -> Path:
-    out = WORK / f"img_{index}.jpg"
 
-    try:
-        log(f"Image {index + 1}/{NUM_SCENES}: requesting Pollinations...")
-        _pollinations_generate_once(prompt, out)
-        log(f"Image {index + 1}/{NUM_SCENES}: done via Pollinations.")
-        return out
-    except Exception as e:
-        log(f"Image {index + 1}: Pollinations skipped ({e})")
+def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
+    seed = random.randint(1, 999_999_999)
+    full_prompt = quote(f"{prompt}, {IMAGE_STYLE}")
+    url = f"https://pollinations.ai{full_prompt}?width=1280&height=720&seed={seed}&nologo=true&enhance=false"
+    r = requests.get(url, timeout=90)
+    if r.status_code != 200:
+        raise RuntimeError(f"{r.status_code} {r.reason}")
+    _save_16x9(r.content, out_path)
+
+
+def generate_background(index: int, prompt: str) -> Path:
+    out = WORK / f"bg_{index}.jpg"
 
     if CF_ACCOUNT_ID and CF_API_TOKEN:
-        for attempt in range(1, 4):
+        for attempt in range(1, 3):
             try:
-                log(f"Image {index + 1}/{NUM_SCENES}: requesting Cloudflare FLUX (attempt {attempt})...")
+                log(f"BG {index + 1}/{NUM_SCENES}: requesting Cloudflare FLUX (attempt {attempt})...")
                 _cloudflare_generate_once(prompt, out)
-                log(f"Image {index + 1}/{NUM_SCENES}: done via Cloudflare.")
                 return out
             except Exception as e:
-                log(f"Image {index + 1}: Cloudflare error ({e}), retrying...")
-                time.sleep(5)
+                log(f"BG {index + 1}: Cloudflare error ({e})")
+                time.sleep(3)
 
     if HF_TOKEN:
-        for attempt in range(1, 4):
+        for attempt in range(1, 3):
             try:
-                log(f"Image {index + 1}/{NUM_SCENES}: requesting Hugging Face FLUX (attempt {attempt})...")
+                log(f"BG {index + 1}/{NUM_SCENES}: requesting Hugging Face FLUX (attempt {attempt})...")
                 _huggingface_generate_once(prompt, out)
-                log(f"Image {index + 1}/{NUM_SCENES}: done via Hugging Face.")
                 return out
             except Exception as e:
-                log(f"Image {index + 1}: Hugging Face error ({e}), retrying...")
-                time.sleep(8)
+                log(f"BG {index + 1}: Hugging Face error ({e})")
+                time.sleep(4)
 
-    raise RuntimeError(f"Image {index + 1} failed across all free providers.")
+    for attempt in range(1, 3):
+        try:
+            log(f"BG {index + 1}/{NUM_SCENES}: requesting Pollinations (attempt {attempt})...")
+            _pollinations_generate_once(prompt, out)
+            return out
+        except Exception as e:
+            log(f"BG {index + 1}: Pollinations error ({e})")
+            if "402" in str(e):
+                break
+            time.sleep(4)
+
+    fallback = Image.new("RGB", (1360, 765), (26, 32, 44))
+    fallback.save(out, quality=90)
+    return out
 
 
-def generate_images(prompts: list[str]) -> list[Path]:
+def generate_all_backgrounds(scenes: list[dict]) -> list[Path]:
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(generate_background, i, s["bg_prompt"]) for i, s in enumerate(scenes)]
+        return [f.result() for f in futures]
+
+
+# ---------------------------------------------------------------------------
+# 3. Voiceover Synthesis (Edge-TTS)
+# ---------------------------------------------------------------------------
+async def _tts_async(scenes: list[dict]) -> list[Path]:
     paths = []
-    for idx, prompt in enumerate(prompts):
-        paths.append(generate_image(idx, prompt))
-        time.sleep(1.5)
+    for i, s in enumerate(scenes):
+        mp3 = WORK / f"voice_{i}.mp3"
+        text = s["narration"].strip() or "..."
+        comm = edge_tts.Communicate(text, VOICE, rate="+6%")
+        await comm.save(str(mp3))
+        paths.append(mp3)
     return paths
 
-async def _tts(text: str, mp3_path: Path) -> list[tuple[str, float, float]]:
-    try:
-        comm = edge_tts.Communicate(text, VOICE, boundary="WordBoundary")
-    except TypeError:
-        comm = edge_tts.Communicate(text, VOICE)
 
-    words: list[tuple[str, float, float]] = []
-    with open(mp3_path, "wb") as f:
-        async for chunk in comm.stream():
-            if chunk["type"] == "audio":
-                f.write(chunk["data"])
-            elif chunk["type"] == "WordBoundary":
-                start = chunk["offset"] / 1e7
-                end = start + chunk["duration"] / 1e7
-                words.append((chunk["text"], start, end))
-    return words
-
-def probe_duration(path: Path) -> float:
-    out = subprocess.run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=nw=1:nk=1",
-            str(path),
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    return float(out)
-
-def _group_words(words: list[tuple[str, float, float]], max_words: int = 5):
-    groups, cur = [], []
-    for w in words:
-        cur.append(w)
-        if len(cur) >= max_words or re.search(r"[.,!?;:]$", w[0]):
-            groups.append(cur)
-            cur = []
-    if cur:
-        groups.append(cur)
-
-    captions = []
-    for i, g in enumerate(groups):
-        start = g[0][1]
-        end = groups[i + 1][0][1] if i + 1 < len(groups) else g[-1][2]
-        text = " ".join(x[0] for x in g).upper()
-        captions.append((start, max(end, start + 0.2), text))
-    return captions
-
-def _ass_time(t: float) -> str:
-    cs = int(round(t * 100))
-    h, cs = divmod(cs, 360_000)
-    m, cs = divmod(cs, 6000)
-    s, cs = divmod(cs, 100)
-    return f"{h}:{m:02}:{s:02}.{cs:02}"
-
-def write_subtitles(captions, ass_path: Path) -> None:
-    header = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: {WIDTH}
-PlayResY: {HEIGHT}
-WrapStyle: 2
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,80,80,60,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    with open(ass_path, "w", encoding="utf-8") as f:
-        f.write(header)
-        for i, (s, e, text) in enumerate(captions):
-            color = "&H00FFFF&" if i % 2 == 0 else "&HFFFFFF&"
-            pop = r"{\fscx85\fscy85\t(0,70,\fscx105\fscy105)\t(70,140,\fscx100\fscy100)"
-            f.write(
-                f"Dialogue: 0,{_ass_time(s)},{_ass_time(e)},Default,,0,0,0,,{pop}\\c{color}}}{text}\n"
-            )
-
-def generate_voice_and_subs(sentences: list[str]):
-    text = " ".join(sentences)
-    mp3 = WORK / "voice.mp3"
-    words = asyncio.run(_tts(text, mp3))
-    duration = probe_duration(mp3)
-    captions = _group_words(words)
-    write_subtitles(captions, WORK / "captions.ass")
-    log(f"Voiceover: {duration:.1f}s ({duration / 60:.1f} mins), {len(words)} word timings.")
-    return mp3, words, duration
-
-def scene_durations(sentences: list[str], words, total: float) -> list[float]:
-    counts = [len(s.split()) for s in sentences]
-    if len(words) == sum(counts):
-        starts, idx = [], 0
-        for c in counts:
-            starts.append(words[idx][1])
-            idx += c
-        starts[0] = 0.0
-        bounds = starts + [total]
-        return [max(bounds[i + 1] - bounds[i], 1.0) for i in range(len(counts))]
-    return [total / len(sentences)] * len(sentences)
-    
-def stamp_speech_bubbles(image_paths: list[Path], bubbles: list[str]) -> None:
-    if not bubbles:
-        return
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34)
-    except Exception:
-        font = ImageFont.load_default()
-
-    for idx, img_path in enumerate(image_paths):
-        if idx >= len(bubbles):
-            break
-        text = (bubbles[idx] or "").strip()
-        if not text:
-            continue
-
-        im = Image.open(img_path).convert("RGBA")
-        w, h = im.size
-        overlay = Image.new("RGBA", im.size, (0, 0, 0, 0))
-        draw = ImageDraw.Draw(overlay)
-
-        words = text.split()
-        lines, cur = [], ""
-        for word in words:
-            test = f"{cur} {word}".strip()
-            if len(test) <= 22:
-                cur = test
+def generate_voiceovers(scenes: list[dict]) -> list[Path]:
+    return asyncio.run(_tts_async(scenes))
+# ---------------------------------------------------------------------------
+# 4. 24 FPS Animated 2D Stickman Puppet + Lip-Sync Renderer
+# ---------------------------------------------------------------------------
+def _wav_lip_sync_levels(wav_path: Path, fps: int = 24) -> list[float]:
+    with wave.open(str(wav_path), "rb") as wf:
+        rate = wf.getframerate()
+        width = wf.getsampwidth()
+        channels = wf.getnchannels()
+        step = max(1, rate // fps)
+        levels = []
+        while True:
+            raw = wf.readframes(step)
+            if not raw:
+                break
+            if width == 2:
+                samples = struct.unpack(f"<{len(raw)//2}h", raw)
+                if channels > 1:
+                    samples = samples[::channels]
+                rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples)))
+                levels.append(min(1.0, rms / 4200.0))
             else:
-                if cur:
-                    lines.append(cur)
-                cur = word
-        if cur:
-            lines.append(cur)
-        lines = lines[:3]
+                levels.append(0.3)
+    return levels or [0.0]
 
-        line_h = 42
-        box_w = min(int(w * 0.48), max(220, max(len(l) for l in lines) * 20 + 48))
-        box_h = len(lines) * line_h + 36
-        x0 = w - box_w - 48
-        y0 = 44
-        x1 = x0 + box_w
-        y1 = y0 + box_h
 
-        # Rounded white speech bubble with black border and tail
-        draw.rounded_rectangle([x0, y0, x1, y1], radius=24, fill=(255, 255, 255, 240), outline=(20, 20, 20, 255), width=4)
-        tail = [(x0 + 48, y1 - 2), (x0 + 24, y1 + 26), (x0 + 82, y1 - 2)]
-        draw.polygon(tail, fill=(255, 255, 255, 240))
-        draw.line([tail[0], tail[1], tail[2]], fill=(20, 20, 20, 255), width=4)
+def draw_stick_character(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    scale: float,
+    t: float,
+    mouth_open: float,
+    pose: str = "talking",
+    hoodie_color=(225, 222, 214),
+) -> None:
+    s = scale
+    bob = int(math.sin(t * 6.5) * 4 * s)
+    head_r = int(38 * s)
+    hx, hy = cx, cy - int(115 * s) + bob
+    hip_y = cy - int(15 * s) + bob
 
-        for li, line in enumerate(lines):
-            draw.text((x0 + 24, y0 + 18 + li * line_h), line, fill=(15, 15, 15, 255), font=font)
-
-        out_im = Image.alpha_composite(im, overlay).convert("RGB")
-        out_im.save(img_path, quality=92)
-
-def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
-    xfade_dur = 0.45
-    clip_paths = []
-    for i, (img, dur) in enumerate(zip(images, durations)):
-        adj_dur = dur + (xfade_dur if i < len(images) - 1 else 0.0)
-        frames = max(int(math.ceil(adj_dur * FPS)), FPS)
-        clip = WORK / f"clip_{i}.mp4"
-        if i % 3 == 0:
-            vf = (
-                f"scale=2496:1404:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop=2496:1404,setsar=1,"
-                f"zoompan=z='1+0.20*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
-            )
-        elif i % 3 == 1:
-            vf = (
-                f"scale=2496:1404:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop=2496:1404,setsar=1,"
-                f"zoompan=z='1.18':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
-            )
-        else:
-            vf = (
-                f"scale=2496:1404:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop=2496:1404,setsar=1,"
-                f"zoompan=z='1.18':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
-            )
-        log(f"Rendering scene {i + 1}/{len(images)} ({dur:.1f}s)...")
-        run(
-            [
-                "ffmpeg",
-                "-y",
-                "-i",
-                str(img),
-                "-vf",
-                vf,
-                "-frames:v",
-                str(frames),
-                "-r",
-                str(FPS),
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-an",
-                str(clip),
-            ]
-        )
-        clip_paths.append((clip, adj_dur))
-
-    transitions = ["wipeleft", "slideright", "fade", "smoothup", "slideleft"]
-    inputs = []
-    for c, _ in clip_paths:
-        inputs.extend(["-i", str(c)])
-
-    filter_parts = []
-    cur_label = "[0:v]"
-    offset = 0.0
-    for idx in range(1, len(clip_paths)):
-        offset += clip_paths[idx - 1][1] - xfade_dur
-        tr = transitions[(idx - 1) % len(transitions)]
-        out_label = f"[v{idx}]" if idx < len(clip_paths) - 1 else "[bgv]"
-        filter_parts.append(
-            f"{cur_label}[{idx}:v]xfade=transition={tr}:duration={xfade_dur}:offset={offset:.3f}{out_label}"
-        )
-        cur_label = out_label
-
-    bg_merged = WORK / "bg_merged.mp4"
-    log("Applying animated scene transitions...")
-    run(
-        [
-            "ffmpeg",
-            "-y",
-            *inputs,
-            "-filter_complex",
-            ";".join(filter_parts),
-            "-map",
-            "[bgv]",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "20",
-            "-pix_fmt",
-            "yuv420p",
-            str(bg_merged),
-        ]
-    )
-
-    log("Combining scenes, subtitles, and audio...")
-    if BG_MUSIC.exists():
-        run(
-            [
-                "ffmpeg",
-                "-y",
-                "-i",
-                str(bg_merged),
-                "-i",
-                str(audio),
-                "-stream_loop",
-                "-1",
-                "-i",
-                str(BG_MUSIC),
-                "-filter_complex",
-                "[0:v]ass=captions.ass[v];[2:a]volume=0.14[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
-                "-map",
-                "[v]",
-                "-map",
-                "[a]",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-shortest",
-                "-movflags",
-                "+faststart",
-                str(FINAL),
-            ],
-            cwd=WORK,
+    # Animated legs
+    speed = 13.0 if pose == "running" else 8.5
+    stride = math.sin(t * speed) * (34 if pose == "running" else 24) * s if pose in ("walking", "running") else 0
+    if pose == "sitting":
+        draw.line(
+            [(cx - int(6 * s), hip_y), (cx + int(34 * s), hip_y + int(6 * s)), (cx + int(38 * s), cy + int(58 * s))],
+            fill=(15, 15, 18),
+            width=max(3, int(9 * s)),
         )
     else:
-        run(
-            [
-                "ffmpeg",
-                "-y",
-                "-i",
-                str(bg_merged),
-                "-i",
-                str(audio),
-                "-vf",
-                "ass=captions.ass",
-                "-map",
-                "0:v",
-                "-map",
-                "1:a",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-shortest",
-                "-movflags",
-                "+faststart",
-                str(FINAL),
-            ],
-            cwd=WORK,
-        )
-    log(f"Exported {FINAL}")
+        draw.line([(cx - int(8 * s), hip_y), (cx - int(14 * s + stride), cy + int(65 * s))], fill=(15, 15, 18), width=max(3, int(9 * s)))
+        draw.line([(cx + int(8 * s), hip_y), (cx + int(14 * s - stride), cy + int(65 * s))], fill=(15, 15, 18), width=max(3, int(9 * s)))
 
-def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
-    xfade_dur = 0.45
-    clip_paths = []
-    for i, (img, dur) in enumerate(zip(images, durations)):
-        adj_dur = dur + (xfade_dur if i < len(images) - 1 else 0.0)
-        frames = max(int(math.ceil(adj_dur * FPS)), FPS)
-        clip = WORK / f"clip_{i}.mp4"
-        if i % 3 == 0:
-            vf = (
-                f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1+0.12*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
-            )
-        elif i % 3 == 1:
-            vf = (
-                f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1.12':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
-            )
-        else:
-            vf = (
-                f"scale=2304:1296:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop=2304:1296,setsar=1,"
-                f"zoompan=z='1.12':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
-            )
-        log(f"Rendering scene {i + 1}/{len(images)} ({dur:.1f}s)...")
-        run(
-            [
-                "ffmpeg", "-y", "-i", str(img), "-vf", vf,
-                "-frames:v", str(frames), "-r", str(FPS),
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-an", str(clip),
-            ]
-        )
-        clip_paths.append((clip, adj_dur))
+    # Boxy minimalist hoodie + hood
+    draw.ellipse([hx - int(44 * s), hy - int(8 * s), hx - int(6 * s), hy + int(34 * s)], fill=hoodie_color, outline=(40, 40, 45), width=max(2, int(3 * s)))
+    torso = [
+        (hx - int(22 * s), hy + int(28 * s)),
+        (hx + int(22 * s), hy + int(28 * s)),
+        (hx + int(28 * s), hip_y),
+        (hx - int(28 * s), hip_y),
+    ]
+    draw.polygon(torso, fill=hoodie_color, outline=(40, 40, 45))
 
-    transitions = ["wipeleft", "slideright", "fade", "smoothup", "slideleft"]
-    inputs = []
-    for c, _ in clip_paths:
-        inputs.extend(["-i", str(c)])
-
-    filter_parts = []
-    cur_label = "[0:v]"
-    offset = 0.0
-    for idx in range(1, len(clip_paths)):
-        offset += clip_paths[idx - 1][1] - xfade_dur
-        tr = transitions[(idx - 1) % len(transitions)]
-        out_label = f"[v{idx}]" if idx < len(clip_paths) - 1 else "[bgv]"
-        filter_parts.append(
-            f"{cur_label}[{idx}:v]xfade=transition={tr}:duration={xfade_dur}:offset={offset:.3f}{out_label}"
-        )
-        cur_label = out_label
-
-    bg_merged = WORK / "bg_merged.mp4"
-    log("Applying animated scene transitions...")
-    run(
-        [
-            "ffmpeg", "-y", *inputs,
-            "-filter_complex", ";".join(filter_parts),
-            "-map", "[bgv]",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-            str(bg_merged),
-        ]
+    # Pitch-black spherical head + single curved hair curl
+    draw.ellipse([hx - head_r, hy - head_r, hx + head_r, hy + head_r], fill=(15, 15, 18))
+    draw.arc(
+        [hx - int(8 * s), hy - head_r - int(22 * s), hx + int(24 * s), hy - head_r + int(10 * s)],
+        start=170,
+        end=330,
+        fill=(15, 15, 18),
+        width=max(3, int(7 * s)),
     )
 
-    log("Combining scenes, subtitles, and audio...")
-    if BG_MUSIC.exists():
-        run(
-            [
-                "ffmpeg", "-y",
-                "-i", str(bg_merged),
-                "-i", str(audio),
-                "-stream_loop", "-1", "-i", str(BG_MUSIC),
-                "-filter_complex",
-                "[0:v]ass=captions.ass[v];"
-                "[2:a]volume=0.14[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
-                "-map", "[v]", "-map", "[a]",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k",
-                "-shortest", "-movflags", "+faststart",
-                str(FINAL),
-            ],
-            cwd=WORK,
-        )
+    # White dot eyes + auto-blink every ~3.2s
+    blink = (t % 3.2) < 0.12
+    eye_y = hy - int(4 * s)
+    if blink:
+        draw.line([(hx - int(4 * s), eye_y), (hx + int(6 * s), eye_y)], fill=(255, 255, 255), width=max(2, int(3 * s)))
+        draw.line([(hx + int(14 * s), eye_y), (hx + int(24 * s), eye_y)], fill=(255, 255, 255), width=max(2, int(3 * s)))
     else:
-        run(
-            [
-                "ffmpeg", "-y",
-                "-i", str(bg_merged),
-                "-i", str(audio),
-                "-vf", "ass=captions.ass",
-                "-map", "0:v", "-map", "1:a",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k",
-                "-shortest", "-movflags", "+faststart",
-                str(FINAL),
-            ],
-            cwd=WORK,
-        )
-    log(f"Exported {FINAL}")
+        er = max(2, int(5.5 * s))
+        draw.ellipse([hx - er, eye_y - er, hx + er, eye_y + er], fill=(255, 255, 255))
+        draw.ellipse([hx + int(18 * s) - er, eye_y - er, hx + int(18 * s) + er, eye_y + er], fill=(255, 255, 255))
 
+    brow_tilt = int(4 * s) if pose in ("shocked", "punching") else 0
+    draw.line([(hx - int(6 * s), eye_y - int(11 * s) - brow_tilt), (hx + int(6 * s), eye_y - int(11 * s) + brow_tilt)], fill=(255, 255, 255), width=max(2, int(3 * s)))
+    draw.line([(hx + int(12 * s), eye_y - int(11 * s) + brow_tilt), (hx + int(24 * s), eye_y - int(11 * s) - brow_tilt)], fill=(255, 255, 255), width=max(2, int(3 * s)))
 
-def generate_thumbnail(plan: dict, fallback_img: Path) -> Path:
-    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    # Audio-reactive lip-sync mouth
+    my = hy + int(15 * s)
+    if mouth_open > 0.22:
+        mh = max(3, int(9 * s * mouth_open))
+        draw.ellipse([hx + int(4 * s), my - mh, hx + int(16 * s), my + mh], fill=(255, 255, 255))
+    else:
+        draw.line([(hx + int(4 * s), my), (hx + int(15 * s), my)], fill=(255, 255, 255), width=max(2, int(3 * s)))
 
-    thumb_path = WORK / "thumbnail.jpg"
-    raw_bg = WORK / "thumb_raw.jpg"
+    # Animated arm & hand
+    sh_x, sh_y = hx + int(6 * s), hy + int(42 * s)
+    if pose == "punching":
+        punch_ext = int((0.5 + 0.5 * math.sin(t * 14.0)) * 55 * s)
+        hand_x, hand_y = sh_x + int(35 * s) + punch_ext, sh_y - int(4 * s)
+    elif pose == "shocked":
+        hand_x, hand_y = sh_x + int(28 * s), sh_y - int(36 * s)
+    else:
+        arm_swing = math.sin(t * 7.5) * 18 * s
+        hand_x = sh_x + int(32 * s + arm_swing)
+        hand_y = sh_y + int(32 * s - abs(arm_swing) * 0.4)
 
+    draw.line([(sh_x, sh_y), (hand_x, hand_y)], fill=hoodie_color, width=max(4, int(14 * s)))
+    draw.ellipse([hand_x - int(6 * s), hand_y - int(6 * s), hand_x + int(6 * s), hand_y + int(6 * s)], fill=(15, 15, 18))
+
+def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_out: Path) -> None:
+    wav_path = mp3_path.with_suffix(".wav")
+    run(["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "24000", "-ac", "1", str(wav_path)])
+
+    levels = _wav_lip_sync_levels(wav_path, fps=FPS)
+    total_frames = max(FPS * 2, len(levels))
+
+    base_bg = Image.open(bg_path).convert("RGB").resize((1360, 765), Image.Resampling.LANCZOS)
+    pose = scene_meta.get("pose", "talking")
+    x_pos = scene_meta.get("x_pos", "center")
+    camera = scene_meta.get("camera", "wide")
+
+    base_x = {"left": 390, "center": 640, "right": 890}.get(x_pos, 640)
+    scale = 2.15 if camera == "closeup" else 1.35
+    cy = 760 if camera == "closeup" else 565
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo", "-vcodec", "rawvideo",
+        "-s", f"{WIDTH}x{HEIGHT}", "-pix_fmt", "rgb24", "-r", str(FPS),
+        "-i", "-",
+        "-i", str(wav_path),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k", "-shortest",
+        str(clip_out),
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    for f in range(total_frames):
+        t = f / FPS
+        prog = f / max(1, total_frames - 1)
+        pan_x = int(prog * 50)
+        pan_y = int(prog * 25)
+        frame = base_bg.crop((pan_x, pan_y, pan_x + WIDTH, pan_y + HEIGHT)).copy()
+        draw = ImageDraw.Draw(frame)
+
+        walk_offset = int((prog - 0.5) * (140 if pose == "running" else 80)) if pose in ("walking", "running") else 0
+        mouth = levels[f] if f < len(levels) else 0.0
+        draw_stick_character(draw, base_x + walk_offset, cy, scale, t, mouth, pose=pose)
+
+        proc.stdin.write(frame.tobytes())
+    proc.stdin.close()
+    proc.wait()
+
+def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) -> None:
+    clips = []
+    for i, scene in enumerate(scenes):
+        log(f"Animating scene {i + 1}/{NUM_SCENES} ({scene.get('pose', 'talking')}, {scene.get('camera', 'wide')})...")
+        clip_out = WORK / f"scene_{i}.mp4"
+        render_animated_scene(bgs[i], audios[i], scene, clip_out)
+        clips.append(clip_out)
+
+    concat_list = WORK / "concat.txt"
+    concat_list.write_text("\n".join(f"file '{c.resolve()}'" for c in clips) + "\n", encoding="utf-8")
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(FINAL)])
+    log(f"Rendered final video: {FINAL}")
+
+# ---------------------------------------------------------------------------
+# 5. Viral OTHERWISE-Style Thumbnail Generator
+# ---------------------------------------------------------------------------
+def make_thumbnail(hook_text: str, out_path: Path) -> None:
     thumb_prompt = (
-        f"Extreme close-up 2D vector cartoon reaction scene on the right side of the frame illustrating: "
-        f"{plan['image_prompts'][0]}. Wide shocked eyes, dramatic lighting, vivid saturated colors, "
-        f"clean uncluttered background on the left third of the image, bold black outlines, no text"
+        "YouTube thumbnail art, dramatic dark anime lighting, close-up bust shot on the far right side of the frame "
+        "of a pitch-black spherical stickman character with a single curved black hair strand on top, intense narrowed "
+        "white anime eyes with glowing crimson red aura, wearing a grey hoodie, swirling red and dark violet energy wisps, "
+        "dark shadowy silhouettes in the lower left background, empty dark space on the left side for text, "
+        "high contrast 2D anime illustration, no text, no letters, 16:9 widescreen"
     )
+    raw_bg = WORK / "thumb_bg.jpg"
     try:
-        _pollinations_generate_once(thumb_prompt, raw_bg)
-        bg = Image.open(raw_bg).convert("RGB")
+        if CF_ACCOUNT_ID and CF_API_TOKEN:
+            _cloudflare_generate_once(thumb_prompt, raw_bg)
+        elif HF_TOKEN:
+            _huggingface_generate_once(thumb_prompt, raw_bg)
+        else:
+            _pollinations_generate_once(thumb_prompt, raw_bg)
+        img = Image.open(raw_bg).convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
     except Exception:
-        bg = Image.open(fallback_img).convert("RGB")
+        img = Image.open(WORK / "bg_0.jpg").convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
 
-    bg = ImageOps.fit(bg, (1280, 720), method=Image.Resampling.LANCZOS)
-    draw = ImageDraw.Draw(bg, "RGBA")
+    grad = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(grad)
+    for x in range(720):
+        alpha = int(155 * (1 - x / 720))
+        gdraw.line([(x, 0), (x, 720)], fill=(5, 5, 12, alpha))
+    img = Image.alpha_composite(img, grad)
 
-    # Left-side vignette for crisp text readability
-    for x in range(680):
-        alpha = int(225 * (1 - x / 680))
-        draw.line([(x, 0), (x, 720)], fill=(12, 14, 22, alpha))
+    draw = ImageDraw.Draw(img)
+    clean_hook = re.sub(r"[^A-Za-z0-9!?.' ]+", "", hook_text).upper().strip()
+    words = clean_hook.split()[:5]
+    if len(words) <= 2:
+        lines = [" ".join(words)]
+    else:
+        mid = len(words) // 2
+        lines = [" ".join(words[:mid]), " ".join(words[mid:])]
 
-    # Thin outer comic frame
-    draw.rectangle([8, 8, 1271, 711], outline=(255, 215, 0, 220), width=8)
+    font_path = "fonts/Anton-Regular.ttf" if Path("fonts/Anton-Regular.ttf").exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    font_size = 132 if max(len(l) for l in lines) <= 12 else 108
+    font = ImageFont.truetype(font_path, font_size)
 
-    font_big = None
-    font_tag = None
-    for fp in (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-    ):
-        if Path(fp).exists():
-            font_big = ImageFont.truetype(fp, 96)
-            font_tag = ImageFont.truetype(fp, 44)
-            break
-    if font_big is None:
-        font_big = ImageFont.load_default()
-        font_tag = font_big
-
-    # Top "WHAT IF?!" pill badge
-    draw.rounded_rectangle([55, 65, 365, 138], radius=16, fill=(225, 35, 45, 255), outline=(0, 0, 0, 255), width=5)
-    draw.text((82, 76), "WHAT IF?!", font=font_tag, fill=(255, 255, 255, 255))
-
-    # Extract 2-3 punchy keywords (skip "What If") so thumbnail complements rather than repeats title
-    clean_words = [
-        w for w in plan["title"].upper().replace("?", "").split()
-        if w not in ("WHAT", "IF", "THE", "A", "AN", "TO", "FOR", "IN")
-    ][:4]
-
-    lines, cur = [], []
-    for w in clean_words:
-        cur.append(w)
-        if len(" ".join(cur)) > 10:
-            if len(cur) > 1:
-                cur.pop()
-                lines.append(" ".join(cur))
-                cur = [w]
-            else:
-                lines.append(" ".join(cur))
-                cur = []
-    if cur:
-        lines.append(" ".join(cur))
-    lines = lines[:3]
-
-    y = 185
+    y = 195 if len(lines) == 2 else 260
     for idx, line in enumerate(lines):
-        color = (255, 225, 35, 255) if idx % 2 == 1 else (255, 255, 255, 255)
-        draw.text(
-            (55, y),
-            line,
-            font=font_big,
-            fill=color,
-            stroke_width=9,
-            stroke_fill=(0, 0, 0, 255),
-        )
-        y += 120
+        fill_color = (255, 255, 255, 255) if idx == 0 else (255, 214, 10, 255)
+        draw.text((66, y + 10), line, font=font, fill=(0, 0, 0, 255))
+        draw.text((58, y), line, font=font, fill=fill_color, stroke_width=10, stroke_fill=(0, 0, 0, 255))
+        y += font_size + 14
 
-    bg.save(thumb_path, format="JPEG", quality=93)
-    log(f"Generated thumbnail: {thumb_path}")
-    return thumb_path
-   
-def upload_to_youtube(plan: dict) -> str:
+    img.convert("RGB").save(out_path, quality=95)
+    log(f"Generated thumbnail: {out_path}")
+
+# ---------------------------------------------------------------------------
+# 6. YouTube Upload + Pinned Comment
+# ---------------------------------------------------------------------------
+def get_youtube_service():
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-        token_uri="https://" + "oauth2." + "googleapis" + ".com/token",
+        token_uri="https://googleapis.com",
         client_id=os.environ["YT_CLIENT_ID"],
         client_secret=os.environ["YT_CLIENT_SECRET"],
-        scopes=YT_SCOPES,
+        scopes=["https://googleapis.com"],
     )
     creds.refresh(Request())
-    youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
+    return build("youtube", "v3", credentials=creds)
 
-    tags, total = ["WhatIf", "Science", "Documentary"], 28
-    for t in plan["tags"]:
-        if total + len(t) + 1 > 450:
-            break
-        tags.append(t)
-        total += len(t) + 1
 
-    description = f"{plan['description']}\n\n#WhatIf " + " ".join(f"#{t}" for t in tags[:6])
-    privacy = os.getenv("YT_PRIVACY", "public")
-
+def upload_to_youtube(plan: dict) -> str:
+    yt = get_youtube_service()
     body = {
         "snippet": {
-            "title": plan["title"],
-            "description": description[:4900],
-            "tags": tags,
+            "title": plan["title"][:100],
+            "description": plan["description"],
+            "tags": ["WhatIf", "Animation", "Anime", "Storytime", "Stickman"],
             "categoryId": "24",
         },
         "status": {
-            "privacyStatus": privacy,
+            "privacyStatus": "public",
             "selfDeclaredMadeForKids": False,
         },
     }
-
-    media = MediaFileUpload(str(FINAL), chunksize=1024 * 1024, resumable=True, mimetype="video/mp4")
-    req = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+    media = MediaFileUpload(str(FINAL), chunksize=-1, resumable=True, mimetype="video/mp4")
+    req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
     resp = None
     while resp is None:
         _, resp = req.next_chunk()
-
     video_id = resp["id"]
     log(f"Uploaded video ID: {video_id}")
-    
-    try:
-        thumb_file = generate_thumbnail(plan, WORK / "img_0.jpg")
-        youtube.thumbnails().set(
-            videoId=video_id,
-            media_body=MediaFileUpload(str(thumb_file), mimetype="image/jpeg"),
-        ).execute()
-        log("Uploaded custom thumbnail.")
-    except Exception as e:
-        log(f"Could not upload thumbnail (skipping): {e}")
 
-    try:
-        youtube.commentThreads().insert(
-            part="snippet",
-            body={
-                "snippet": {
-                    "videoId": video_id,
-                    "topLevelComment": {
-                        "snippet": {"textOriginal": plan["pinned_comment"]}
-                    },
-                }
-            },
-        ).execute()
-        log(f"Posted engagement comment: {plan['pinned_comment']}")
-    except HttpError as e:
-        log(f"Could not post comment (skipping): {e}")
+    make_thumbnail(plan.get("thumbnail_text", plan["title"]), THUMB_PATH)
+    yt.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(THUMB_PATH), mimetype="image/jpeg")).execute()
+    log("Uploaded custom thumbnail.")
+
+    comment_text = plan.get("pinned_comment", "").strip()
+    if comment_text:
+        try:
+            yt.commentThreads().insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "videoId": video_id,
+                        "topLevelComment": {"snippet": {"textOriginal": comment_text}},
+                    }
+                },
+            ).execute()
+            log(f"Posted engagement comment: {comment_text}")
+        except Exception as e:
+            log(f"Comment skipped: {e}")
 
     return video_id
 
+
 def main() -> None:
-    WORK.mkdir(parents=True, exist_ok=True)
-    topic = sys.argv[1] if len(sys.argv) > 1 else None
+    past = load_history()
+    log("Generating 48-scene animated story plan with Gemini...")
+    plan = generate_plan(past)
+    log(f"Title: {plan['title']} | Thumbnail Hook: {plan.get('thumbnail_text')}")
 
-    log("Generating script and image prompts with Gemini...")
-    plan = generate_content_plan(topic)
-    log(f"Title: {plan['title']}")
+    bgs = generate_all_backgrounds(plan["scenes"])
+    audios = generate_voiceovers(plan["scenes"])
+    build_full_video(bgs, audios, plan["scenes"])
 
-    images = generate_images(plan["image_prompts"])
-    stamp_speech_bubbles(images, plan["speech_bubbles"])
-    audio, words, duration = generate_voice_and_subs(plan["script_sentences"])
-    durations = scene_durations(plan["script_sentences"], words, duration)
-    render_video(images, durations, audio, words)
+    upload_to_youtube(plan)
+    save_history(plan["title"])
+    log("Saved topic to history.txt")
 
-    if os.getenv("SKIP_UPLOAD") != "1":
-        upload_to_youtube(plan)
-        save_history(plan["title"])
-        log("Saved topic to history.txt")
+    if Path("clipper_bot.py").exists():
+        log("Auto-clipping full video into 3 Shorts...")
+        run([sys.executable, "clipper_bot.py", str(FINAL)])
 
-        if Path("clipper_bot.py").exists():
-            log("Auto-clipping full video into 3 Shorts...")
-            run([sys.executable, "clipper_bot.py", str(FINAL)])
 
 if __name__ == "__main__":
     main()
