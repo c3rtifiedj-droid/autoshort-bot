@@ -133,7 +133,7 @@ def _save_16x9(raw_bytes: bytes, out_path: Path) -> None:
 
 
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
-    url = "https://" + "https://cloudflare.com" + f"/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    url = "https://api." + "https://cloudflare.com" + CF_ACCOUNT_ID + "/ai/run/@cf/black-forest-labs/flux-1-schnell"
     headers = {"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"}
     payload = {"prompt": f"{prompt}, {IMAGE_STYLE}", "num_steps": 4}
     r = requests.post(url, headers=headers, json=payload, timeout=90)
@@ -434,7 +434,7 @@ def make_thumbnail(hook_text: str, out_path: Path) -> None:
         mid = len(words) // 2
         lines = [" ".join(words[:mid]), " ".join(words[mid:])]
 
-    font_path = "/usr/share/fonts/truetype/anton/Anton-Regular.ttf" if Path("/usr/share/fonts/truetype/anton/Anton-Regular.ttf").exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    font_path = "/usr/share/fonts/truetype/bebas-neue/BebasNeue-Regular.ttf" if Path("/usr/share/fonts/truetype/bebas-neue/BebasNeue-Regular.ttf").exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     font_size = 132 if max(len(l) for l in lines) <= 12 else 108
     font = ImageFont.truetype(font_path, font_size)
 
