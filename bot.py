@@ -460,7 +460,7 @@ def _draw_stickman_overlay(frame_idx: int, fps: int, is_speaking: bool):
 
     return img
     
-    def stamp_speech_bubbles(images: list[Path], bubbles: list[str]) -> None:
+def stamp_speech_bubbles(images: list[Path], bubbles: list[str]) -> None:
         from PIL import Image, ImageDraw, ImageFont
 
     font = ImageFont.load_default()
