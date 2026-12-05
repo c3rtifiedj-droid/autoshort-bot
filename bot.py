@@ -434,7 +434,7 @@ def make_thumbnail(hook_text: str, out_path: Path) -> None:
         mid = len(words) // 2
         lines = [" ".join(words[:mid]), " ".join(words[mid:])]
 
-    font_path = "fonts/Anton-Regular.ttf" if Path("fonts/Anton-Regular.ttf").exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    font_path = "/usr/share/fonts/truetype/anton/Anton-Regular.ttf" if Path("/usr/share/fonts/truetype/anton/Anton-Regular.ttf").exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     font_size = 132 if max(len(l) for l in lines) <= 12 else 108
     font = ImageFont.truetype(font_path, font_size)
 
