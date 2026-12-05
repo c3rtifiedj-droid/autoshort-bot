@@ -393,107 +393,173 @@ def scene_durations(sentences: list[str], words, total: float) -> list[float]:
         return [max(bounds[i + 1] - bounds[i], 1.0) for i in range(len(counts))]
     return [total / len(sentences)] * len(sentences)
 
-def _draw_stickman_overlay(frame_idx: int, fps: int, is_speaking: bool):
-    from PIL import Image, ImageDraw
+def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
+    xfade_dur = 0.45
+    clip_paths = []
+    for i, (img, dur) in enumerate(zip(images, durations)):
+        adj_dur = dur + (xfade_dur if i < len(images) - 1 else 0.0)
+        frames = max(int(math.ceil(adj_dur * FPS)), FPS)
+        clip = WORK / f"clip_{i}.mp4"
+        if i % 3 == 0:
+            vf = (
+                f"scale=2496:1404:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=2496:1404,setsar=1,"
+                f"zoompan=z='1+0.20*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+            )
+        elif i % 3 == 1:
+            vf = (
+                f"scale=2496:1404:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=2496:1404,setsar=1,"
+                f"zoompan=z='1.18':x='(iw-iw/zoom)*on/{frames}':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+            )
+        else:
+            vf = (
+                f"scale=2496:1404:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=2496:1404,setsar=1,"
+                f"zoompan=z='1.18':x='(iw-iw/zoom)*(1-on/{frames})':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+            )
+        log(f"Rendering scene {i + 1}/{len(images)} ({dur:.1f}s)...")
+        run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(img),
+                "-vf",
+                vf,
+                "-frames:v",
+                str(frames),
+                "-r",
+                str(FPS),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "20",
+                "-an",
+                str(clip),
+            ]
+        )
+        clip_paths.append((clip, adj_dur))
 
-    w, h = 420, 480
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
+    transitions = ["wipeleft", "slideright", "fade", "smoothup", "slideleft"]
+    inputs = []
+    for c, _ in clip_paths:
+        inputs.extend(["-i", str(c)])
 
-    t = frame_idx / fps
-    bob = int(math.sin(t * 7.0) * 6) if is_speaking else int(math.sin(t * 2.0) * 2)
-    cx = w // 2
-    head_y = 125 + bob
-    head_r = 58
+    filter_parts = []
+    cur_label = "[0:v]"
+    offset = 0.0
+    for idx in range(1, len(clip_paths)):
+        offset += clip_paths[idx - 1][1] - xfade_dur
+        tr = transitions[(idx - 1) % len(transitions)]
+        out_label = f"[v{idx}]" if idx < len(clip_paths) - 1 else "[bgv]"
+        filter_parts.append(
+            f"{cur_label}[{idx}:v]xfade=transition={tr}:duration={xfade_dur}:offset={offset:.3f}{out_label}"
+        )
+        cur_label = out_label
 
-    draw.ellipse([cx - 140, 40, cx + 140, 460], fill=(15, 18, 25, 135))
-
-    ink = (255, 255, 255, 255)
-    outline = (0, 0, 0, 255)
-    lw = 10
-
-    def thick_line(p1, p2):
-        draw.line([p1, p2], fill=outline, width=lw + 6)
-        draw.line([p1, p2], fill=ink, width=lw)
-
-    neck = (cx, head_y + head_r)
-    hip = (cx, head_y + head_r + 135)
-    thick_line(neck, hip)
-
-    wave_l = math.sin(t * 8.0) * 32 if is_speaking else math.sin(t * 2.0) * 6
-    wave_r = math.cos(t * 6.5) * 38 if is_speaking else -math.sin(t * 2.0) * 6
-    shoulder = (cx, neck[1] + 28)
-    elbow_l = (cx - 55, shoulder[1] + 35 - int(wave_l * 0.4))
-    hand_l = (cx - 95, shoulder[1] - 10 - int(wave_l))
-    elbow_r = (cx + 55, shoulder[1] + 35 - int(wave_r * 0.4))
-    hand_r = (cx + 95, shoulder[1] - 15 - int(wave_r))
-    thick_line(shoulder, elbow_l)
-    thick_line(elbow_l, hand_l)
-    thick_line(shoulder, elbow_r)
-    thick_line(elbow_r, hand_r)
-
-    thick_line(hip, (cx - 42, hip[1] + 105))
-    thick_line(hip, (cx + 42, hip[1] + 105))
-
-    draw.ellipse(
-        [cx - head_r - 4, head_y - head_r - 4, cx + head_r + 4, head_y + head_r + 4],
-        fill=ink,
-        outline=outline,
-        width=6,
+    bg_merged = WORK / "bg_merged.mp4"
+    log("Applying animated scene transitions...")
+    run(
+        [
+            "ffmpeg",
+            "-y",
+            *inputs,
+            "-filter_complex",
+            ";".join(filter_parts),
+            "-map",
+            "[bgv]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "20",
+            "-pix_fmt",
+            "yuv420p",
+            str(bg_merged),
+        ]
     )
 
-    blink = (t % 3.2) < 0.14
-    eye_y = head_y - 12
-    if blink:
-        draw.line([(cx - 28, eye_y), (cx - 10, eye_y)], fill=outline, width=5)
-        draw.line([(cx + 10, eye_y), (cx + 28, eye_y)], fill=outline, width=5)
+    log("Combining scenes, subtitles, and audio...")
+    if BG_MUSIC.exists():
+        run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(bg_merged),
+                "-i",
+                str(audio),
+                "-stream_loop",
+                "-1",
+                "-i",
+                str(BG_MUSIC),
+                "-filter_complex",
+                "[0:v]ass=captions.ass[v];[2:a]volume=0.14[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                "-map",
+                "[v]",
+                "-map",
+                "[a]",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "-movflags",
+                "+faststart",
+                str(FINAL),
+            ],
+            cwd=WORK,
+        )
     else:
-        draw.ellipse([cx - 26, eye_y - 8, cx - 12, eye_y + 8], fill=outline)
-        draw.ellipse([cx + 12, eye_y - 8, cx + 26, eye_y + 8], fill=outline)
-
-    mouth_y = head_y + 22
-    if is_speaking:
-        open_h = int(6 + abs(math.sin(t * 18.0)) * 14)
-        draw.ellipse([cx - 18, mouth_y - open_h, cx + 18, mouth_y + open_h], fill=outline)
-    else:
-        draw.arc([cx - 20, mouth_y - 8, cx + 20, mouth_y + 12], start=15, end=165, fill=outline, width=5)
-
-    return img
-    
-def stamp_speech_bubbles(images: list[Path], bubbles: list[str]) -> None:
-        from PIL import Image, ImageDraw, ImageFont
-
-    font = ImageFont.load_default()
-    for fp in (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-    ):
-        if Path(fp).exists():
-            font = ImageFont.truetype(fp, 44)
-            break
-
-    for img_path, line in zip(images, bubbles):
-        text = str(line or "").strip()
-        if not text:
-            continue
-        im = Image.open(img_path).convert("RGBA")
-        ov = Image.new("RGBA", im.size, (0, 0, 0, 0))
-        draw = ImageDraw.Draw(ov)
-
-        bbox = draw.textbbox((0, 0), text, font=font)
-        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        pad_x, pad_y = 36, 22
-        bx1 = (WIDTH - tw) // 2 - pad_x
-        by1 = 110
-        bx2 = bx1 + tw + pad_x * 2
-        by2 = by1 + th + pad_y * 2
-
-        draw.rounded_rectangle([bx1, by1, bx2, by2], radius=34, fill=(248, 244, 232, 245))
-        tail = [(WIDTH // 2 - 14, by2 - 2), (WIDTH // 2 + 14, by2 - 2), (WIDTH // 2 - 22, by2 + 26)]
-        draw.polygon(tail, fill=(248, 244, 232, 245))
-        draw.text((bx1 + pad_x, by1 + pad_y - 4), text, font=font, fill=(18, 20, 26, 255))
-
-        Image.alpha_composite(im, ov).convert("RGB").save(img_path, format="JPEG", quality=92)
+        run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(bg_merged),
+                "-i",
+                str(audio),
+                "-vf",
+                "ass=captions.ass",
+                "-map",
+                "0:v",
+                "-map",
+                "1:a",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "-movflags",
+                "+faststart",
+                str(FINAL),
+            ],
+            cwd=WORK,
+        )
+    log(f"Exported {FINAL}")
 
 def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
     xfade_dur = 0.45
