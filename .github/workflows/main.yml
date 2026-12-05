@@ -15,9 +15,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install FFmpeg, Anton font, yt-dlp, and Python packages
+            - name: Install FFmpeg, bold thumbnail font, yt-dlp, and Python packages
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-anton
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-bebas-neue
           pip install google-genai edge-tts requests google-api-python-client google-auth pillow "yt-dlp[default]"
       - name: Generate and Upload Video
         env:
