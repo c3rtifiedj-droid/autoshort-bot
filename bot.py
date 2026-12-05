@@ -35,11 +35,13 @@ HORDE_HEADERS = {
     "Client-Agent": "whatif-longform-bot:1.0:anonymous",
 }
 IMAGE_STYLE = (
-    "2D flat vector cartoon animation, bold black outlines, round-headed expressive cartoon character, "
-    "bright flat colors, clean 2D background, Infographics Show style"
+    "minimalist low-poly 3D toon-shaded animation still, pitch-black spherical stickman head and black stick limbs "
+    "with a crisp white sticker outline around the character, simple white dot eyes and white cartoon mouth, "
+    "wearing a teal cylindrical hoodie, clean low-poly 3D geometric room or park background with soft shadows, "
+    "Unity 3D indie animation aesthetic, 16:9 widescreen"
 )
 NEGATIVE_PROMPT = (
-    "photorealistic, 3d render, real people, stick figure, basic stickman, blurry, "
+    "photorealistic, detailed human skin, anime, 2D flat sketch, complex textures, blurry, "
     "watermark, text, letters, words, speech bubble, logo, signature"
 )
 
@@ -93,46 +95,44 @@ def generate_content_plan(topic: str | None) -> dict:
         f'The topic is: "{topic}".'
         if topic
         else (
-            "Pick an addictive, viral, high-CTR 'What If' topic built for the YouTube algorithm. "
-            "Prioritize fun, relatable human chaos, bizarre superpowers, money/society experiments, "
-            "weird body/mind scenarios, or wild everyday 'what ifs' (for example: 'What If You Never Slept Again?', "
-            "'What If Everyone Got $10 Million Tomorrow?', 'What If Gravity Turned Off for 10 Seconds?', "
-            "'What If You Only Ate One Food Forever?', 'What If All Laws Disappeared for 24 Hours?', "
-            "'What If Animals Could Suddenly Talk?'). Avoid dry textbook astronomy or boring lectures."
+            "Pick a gripping, high-CTR 'What If You Were Born With...' or superpower-with-a-catch story topic "
+            "(for example: 'What If You Were Born With Infinite Luck?', 'What If You Could Hear Everyone's Thoughts?', "
+            "'What If You Never Felt Physical Pain?', 'What If You Could Pause Time For 10 Seconds A Day?', "
+            "'What If Every Lie You Told Came True?')."
         )
     )
 
     prompt = f"""
-You are a viral YouTube strategist and comedy-explainer scriptwriter for a cartoon 'What If' channel
-(in the style of IFOLOGY, The Infographics Show, and Meet Arnold).
+You write viral, emotionally gripping animated 'What If' life-story scripts for YouTube
+(in the exact narrative style of 'What If You Were Born With Infinite Adrenaline?').
 {topic_line}{avoid_block}
 
 Return ONLY valid JSON with these exact keys:
 {{
-  "title": "Ultra-clickable curiosity-gap 'What If ...?' title, 35 to 58 characters",
-  "description": "3-4 sentence engaging YouTube description teasing the craziest moment and ending with a call to subscribe",
-  "pinned_comment": "A fun, polarizing 'would you rather' or debate question to flood the comments",
-  "tags": ["12 to 15 high-volume YouTube search tags without the # symbol"],
-  "script_sentences": ["Segment 1...", "Segment 2...", "... exactly {NUM_SCENES} separate strings"],
-  "image_prompts": ["Prompt 1...", "Prompt 2...", "... exactly {NUM_SCENES} separate strings"]
+  "title": "Catchy 'What If You ...?' title with one capitalized hook word (max 58 chars)",
+  "description": "3-paragraph YouTube description summarizing the story, the emotional twist, and asking a question at the end",
+  "pinned_comment": "A thoughtful, personal question asking viewers what they would do in the protagonist's shoes",
+  "tags": ["12 relevant tags without #"],
+  "script_sentences": ["exactly {NUM_SCENES} narrative story segments"],
+  "image_prompts": ["exactly {NUM_SCENES} low-poly 3D stick-character scene prompts matching segments 1 to {NUM_SCENES}"],
+  "speech_bubbles": ["2 to 4 word character dialogue quote per scene, or '' if silent"]
 }}
 
-CRITICAL FORMATTING & RETENTION RULES:
-- "script_sentences" MUST be a JSON array of {NUM_SCENES} SEPARATE strings (each 45-65 words,
-  totaling 900-1,250 words across all {NUM_SCENES} items so the video runs 6 to 8.5 minutes).
-  NEVER combine the script into 1 string!
-- "image_prompts" MUST be a JSON array of {NUM_SCENES} SEPARATE strings—one visual scene matching
-  each of the {NUM_SCENES} script segments in exact order.
-- Tone: Fun, witty, high-energy, conversational storytelling addressing the viewer as "you".
-  * Item 1: Immediate chaotic hook (no "welcome back" or slow intro).
-  * Items 2-7: Hilarious/shocking first-hour consequences.
-  * Items 8-15: Escalating society-wide chaos with mini-cliffhangers.
-  * Items 16-{NUM_SCENES}: Wildest final twist and punchy ending.
-- Plain spoken English only in script_sentences: no emojis, no stage directions, no numbering prefixes,
-  no chapter headers, no hashtags, no parentheses.
-- Each image_prompts item: 25-35 words describing a funny, expressive 2D flat-vector cartoon scene
-  (like IFOLOGY or The Infographics Show) with stylized round-headed cartoon characters reacting to
-  the narration against a bright, clean 2D background. Never include text, speech bubbles, or numbers.
+STORYTELLING & VISUAL RULES:
+- "script_sentences" MUST be a JSON array of {NUM_SCENES} SEPARATE strings (each 50-70 words,
+  totaling 1,050-1,350 words across all {NUM_SCENES} segments so the video runs 7 to 9.5 minutes).
+- Write in vivid, punchy, present-tense 2nd person ("you"). Use short rhythmic sentences, real-feeling
+  dialogue, and specific ages/milestones (birth, childhood, teenage years, adulthood).
+- Include a recurring symbolic object (like a jar filling with coins or a notebook), two grounded
+  supporting characters with names (e.g., Mom and a partner/friend), a real-world science/psychology
+  fact in the middle, and an emotional twist at the end.
+- Plain spoken English only in script_sentences: no emojis, no stage directions, no chapter headers, no hashtags.
+- Each image_prompts item: 25-35 words describing a minimalist low-poly 3D scene featuring our
+  black-headed stick character with a crisp white sticker outline and teal hoodie (plus supporting
+  characters in purple or black outfits) acting out the scene in a clean low-poly 3D room or park.
+  Never include text or speech bubbles inside image_prompts.
+- "speech_bubbles": JSON array of {NUM_SCENES} short punchy 2-to-4 word quotes matching each scene
+  (e.g., "Front row. I promise.", "Not even close.", or "" if silent).
 """.strip()
 
     fallback_models = [
@@ -141,7 +141,6 @@ CRITICAL FORMATTING & RETENTION RULES:
         "gemini-3.1-flash-lite-preview",
         "gemini-3-flash-preview",
     ]
-
     last_err = None
     for attempt in range(8):
         model_name = fallback_models[attempt % len(fallback_models)]
@@ -151,27 +150,23 @@ CRITICAL FORMATTING & RETENTION RULES:
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    temperature=1.0,
+                    temperature=0.95,
                 ),
             )
-            raw = (resp.text or "").strip()
-            raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
+            raw = re.sub(r"^```(?:json)?|```$", "", (resp.text or "").strip(), flags=re.MULTILINE).strip()
             data = json.loads(raw)
 
             sentences = [str(s).strip() for s in data.get("script_sentences", []) if str(s).strip()]
             prompts = [str(p).strip() for p in data.get("image_prompts", []) if str(p).strip()]
-
+            bubbles = [str(b).strip() for b in data.get("speech_bubbles", [""] * NUM_SCENES)]
             if len(sentences) != NUM_SCENES or len(prompts) != NUM_SCENES:
-                raise ValueError(
-                    f"Model returned {len(sentences)} segments / {len(prompts)} prompts; expected {NUM_SCENES}."
-                )
+                raise ValueError(f"Expected {NUM_SCENES} segments/prompts, got {len(sentences)}/{len(prompts)}.")
 
             data["script_sentences"] = sentences
             data["image_prompts"] = prompts
-            data["title"] = str(data["title"]).strip()[:70]
-            data["pinned_comment"] = str(
-                data.get("pinned_comment", "Would you survive this? Be honest in the comments!")
-            ).strip()
+            data["speech_bubbles"] = (bubbles + [""] * NUM_SCENES)[:NUM_SCENES]
+            data["title"] = str(data["title"]).strip()[:75]
+            data["pinned_comment"] = str(data.get("pinned_comment", "Would you want this power?")).strip()
             data["tags"] = [str(t).lstrip("#").strip() for t in data.get("tags", []) if str(t).strip()]
             data["description"] = str(data.get("description", "")).strip()
             return data
@@ -180,7 +175,8 @@ CRITICAL FORMATTING & RETENTION RULES:
             log(f"{model_name} attempt {attempt + 1}/8 issue ({e}), retrying in 10s...")
             time.sleep(10)
 
-    raise RuntimeError(f"Failed to generate valid {NUM_SCENES}-scene plan after 8 attempts: {last_err}")
+    raise RuntimeError(f"Failed to generate story plan: {last_err}")
+
 
 
 def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
@@ -464,6 +460,42 @@ def _draw_stickman_overlay(frame_idx: int, fps: int, is_speaking: bool):
 
     return img
     
+    def stamp_speech_bubbles(images: list[Path], bubbles: list[str]) -> None:
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.load_default()
+    for fp in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ):
+        if Path(fp).exists():
+            font = ImageFont.truetype(fp, 44)
+            break
+
+    for img_path, line in zip(images, bubbles):
+        text = str(line or "").strip()
+        if not text:
+            continue
+        im = Image.open(img_path).convert("RGBA")
+        ov = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        draw = ImageDraw.Draw(ov)
+
+        bbox = draw.textbbox((0, 0), text, font=font)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        pad_x, pad_y = 36, 22
+        bx1 = (WIDTH - tw) // 2 - pad_x
+        by1 = 110
+        bx2 = bx1 + tw + pad_x * 2
+        by2 = by1 + th + pad_y * 2
+
+        # Cream-white rounded pill bubble + pointer tail
+        draw.rounded_rectangle([bx1, by1, bx2, by2], radius=34, fill=(248, 244, 232, 245))
+        tail = [(WIDTH // 2 - 14, by2 - 2), (WIDTH // 2 + 14, by2 - 2), (WIDTH // 2 - 22, by2 + 26)]
+        draw.polygon(tail, fill=(248, 244, 232, 245))
+        draw.text((bx1 + pad_x, by1 + pad_y - 4), text, font=font, fill=(18, 20, 26, 255))
+
+        Image.alpha_composite(im, ov).convert("RGB").save(img_path, format="JPEG", quality=92)
+
 def render_video(images: list[Path], durations: list[float], audio: Path, words=None) -> None:
     xfade_dur = 0.45
     clip_paths = []
@@ -733,13 +765,13 @@ def main() -> None:
     log(f"Title: {plan['title']}")
 
     images = generate_images(plan["image_prompts"])
+    stamp_speech_bubbles(images, plan["speech_bubbles"])
     audio, words, duration = generate_voice_and_subs(plan["script_sentences"])
     durations = scene_durations(plan["script_sentences"], words, duration)
     render_video(images, durations, audio, words)
 
-
-        if os.getenv("SKIP_UPLOAD") != "1":
-        video_id = upload_to_youtube(plan)
+    if os.getenv("SKIP_UPLOAD") != "1":
+        upload_to_youtube(plan)
         save_history(plan["title"])
         log("Saved topic to history.txt")
 
@@ -749,4 +781,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
