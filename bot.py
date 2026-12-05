@@ -133,7 +133,7 @@ def _save_16x9(raw_bytes: bytes, out_path: Path) -> None:
 
 
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
-    url = f"https://cloudflare.com{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    url = "https://" + "https://cloudflare.com" + f"/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     headers = {"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"}
     payload = {"prompt": f"{prompt}, {IMAGE_STYLE}", "num_steps": 4}
     r = requests.post(url, headers=headers, json=payload, timeout=90)
@@ -147,7 +147,7 @@ def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
 
 
 def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
-    url = "https://huggingface.co"
+    url = "https://" + "router.huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
     headers = {"Authorization": f"Bearer {HF_TOKEN}", "Content-Type": "application/json"}
     payload = {"inputs": f"{prompt}, {IMAGE_STYLE}", "parameters": {"width": 1280, "height": 720, "num_inference_steps": 4}}
     r = requests.post(url, headers=headers, json=payload, timeout=90)
@@ -159,7 +159,7 @@ def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
 def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     seed = random.randint(1, 999_999_999)
     full_prompt = quote(f"{prompt}, {IMAGE_STYLE}")
-    url = f"https://pollinations.ai{full_prompt}?width=1280&height=720&seed={seed}&nologo=true&enhance=false"
+    url = "https://" + "image.pollinations.ai" + f"/prompt/{full_prompt}?width=1280&height=720&seed={seed}&nologo=true&enhance=false"
     r = requests.get(url, timeout=90)
     if r.status_code != 200:
         raise RuntimeError(f"{r.status_code} {r.reason}")
@@ -455,7 +455,8 @@ def get_youtube_service():
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YT_REFRESH_TOKEN"],
-        token_uri="https://googleapis.com",
+        token_uri="https://" + "oauth2.googleapis.com" + "/token",
+        scopes=["https://" + "www.googleapis.com" + "/auth/youtube.force-ssl"],
         client_id=os.environ["YT_CLIENT_ID"],
         client_secret=os.environ["YT_CLIENT_SECRET"],
         scopes=["https://googleapis.com"],
