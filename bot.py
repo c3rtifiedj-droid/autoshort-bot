@@ -488,7 +488,6 @@ def _draw_stickman_overlay(frame_idx: int, fps: int, is_speaking: bool):
         bx2 = bx1 + tw + pad_x * 2
         by2 = by1 + th + pad_y * 2
 
-        # Cream-white rounded pill bubble + pointer tail
         draw.rounded_rectangle([bx1, by1, bx2, by2], radius=34, fill=(248, 244, 232, 245))
         tail = [(WIDTH // 2 - 14, by2 - 2), (WIDTH // 2 + 14, by2 - 2), (WIDTH // 2 - 22, by2 + 26)]
         draw.polygon(tail, fill=(248, 244, 232, 245))
