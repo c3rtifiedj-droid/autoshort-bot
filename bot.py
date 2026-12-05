@@ -137,7 +137,7 @@ def _save_16x9(raw_bytes: bytes, out_path: Path) -> None:
 
 
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
-        url = urlunsplit((
+    url = urlunsplit((
         "https",
         "api." + "cloudflare.com",
         f"/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell",
