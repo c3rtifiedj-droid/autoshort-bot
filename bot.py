@@ -48,70 +48,84 @@ IMAGE_STYLE = (
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
-
 def log(msg: str) -> None:
     print(f"[bot] {msg}", flush=True)
-
 
 def run(cmd: list[str]) -> None:
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if res.returncode != 0:
         raise RuntimeError(f"Command failed: {' '.join(cmd[:4])} ...\n{res.stderr[-500:]}")
 
-
 # ---------------------------------------------------------------------------
-# 1. Story & Shot List Generation (Gemini)
+# 1. Story & Shot List Generation (Gemini with 503 Retry & Fallback)
 # ---------------------------------------------------------------------------
 def load_history() -> list[str]:
     if not HISTORY_FILE.exists():
         return []
     return [line.strip() for line in HISTORY_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
 
-
 def save_history(title: str) -> None:
     existing = load_history()
     existing.append(title)
     HISTORY_FILE.write_text("\n".join(existing[-200:]) + "\n", encoding="utf-8")
 
-
 def generate_plan(past_topics: list[str]) -> dict:
     avoid = "\n".join(f"- {t}" for t in past_topics[-40:]) or "- None yet"
     prompt = f"""
-You are the writer and animation director for a viral 2D stickman 'What If' YouTube channel (like OTHERWISE).
-Create an original, gripping 2nd-person ('you') story where an ordinary teenager suddenly wakes up with an impossible power or ability in real life.
+You are the showrunner and animation director for a viral 2D stickman 'What If' YouTube channel (like OTHERWISE).
+Create an original, fast-paced, emotionally gripping 2nd-person ('you') story where an ordinary teenager suddenly wakes up with an impossible power or ability in real life.
 
 Do NOT repeat any of these past topics:
 {avoid}
 
-Story structure rules:
-1. Hook immediately in Scene 1 with a vivid, relatable struggle (working at your family's struggling diner/shop, getting humiliated at school, hiding a secret debt).
+Story & pacing rules:
+1. Hook immediately in Scene 1 with a vivid, relatable problem (working at your family's struggling diner/shop, getting humiliated at school, hiding a secret debt).
 2. Trigger the power through a sudden high-stakes near-miss or crisis.
-3. Show 3 escalating trials: testing the power in secret, a public rematch against a bully/rival, and a high-stakes final showdown.
-4. Mix tight narration with short, punchy spoken dialogue.
-5. Break the story into EXACTLY {NUM_SCENES} fast-paced shots (each narration line should be 12-18 words so every shot lasts ~3-4 seconds).
+3. Show 3 escalating trials: testing the power in secret with your best friend, a public rematch against a bully/rival, and a high-stakes final showdown.
+4. Mix punchy narration with sharp, funny, or tense back-and-forth dialogue.
+5. Break the story into EXACTLY {NUM_SCENES} fast-paced shots (12-18 words per shot so every cut happens every 3-4 seconds).
 
 Return ONLY valid JSON with this exact schema:
 {{
   "title": "What If You ... in Real Life?",
   "thumbnail_text": "3 TO 4 WORD ALL-CAPS HOOK (e.g. WOKE UP WITH HAKI.)",
+  "thumbnail_scene": "Vivid 1-sentence description of the most dramatic climax frame for the thumbnail art (no text in art)",
   "description": "2-3 sentence engaging YouTube description + hashtags",
   "pinned_comment": "A fun question asking viewers how they would use this power",
   "scenes": [
     {{
       "narration": "12-18 word spoken line for this 3-4 second shot.",
-      "bg_prompt": "Flat 2D vector background description ONLY (location, lighting, props). NO people or characters.",
-      "pose": "walking | running | talking | shocked | punching | sitting",
+      "caption": "SHORT 4-6 WORD PUNCHY SUBTITLE",
+      "bg_prompt": "Rich flat 2D vector cartoon background with detailed props, lighting, and depth (e.g. neon diner booth, rainy alley, crowded school hallway). NO people or characters.",
+      "pose": "walking | running | talking | shocked | punching | sitting | power_up",
       "x_pos": "left | center | right",
-      "camera": "wide | closeup"
+      "camera": "wide | medium | closeup",
+      "other_character": "none | friend | bully | boss",
+      "other_pose": "idle | laughing | shocked | knocked_back | talking",
+      "fx": "none | rain | energy_aura | speed_lines | sparks"
     }}
   ]
 }}
 """
-    resp = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-        config={"response_mime_type": "application/json"},
-    )
+    resp = None
+    for model_name in [GEMINI_MODEL, "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]:
+        for attempt in range(1, 4):
+            try:
+                log(f"Requesting story plan from {model_name} (attempt {attempt})...")
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config={"response_mime_type": "application/json"},
+                )
+                break
+            except Exception as e:
+                log(f"Gemini {model_name} attempt {attempt} failed ({e})")
+                time.sleep(6 * attempt)
+        if resp is not None:
+            break
+    if resp is None:
+        raise RuntimeError("All Gemini models temporarily unavailable after retries.")
+
     data = json.loads(resp.text)
     scenes = data.get("scenes", [])[:NUM_SCENES]
     if not scenes:
@@ -121,7 +135,6 @@ Return ONLY valid JSON with this exact schema:
     data["scenes"] = scenes
     return data
 
-
 # ---------------------------------------------------------------------------
 # 2. Free Multi-Provider Background Generator (Cloudflare -> HF -> Pollinations)
 # ---------------------------------------------------------------------------
@@ -130,11 +143,10 @@ def _save_16x9(raw_bytes: bytes, out_path: Path) -> None:
     tmp.write_bytes(raw_bytes)
     try:
         with Image.open(tmp) as im:
-            im = im.convert("RGB").resize((1360, 765), Image.Resampling.LANCZOS)
+            im = im.convert("RGB").resize((1380, 776), Image.Resampling.LANCZOS)
             im.save(out_path, format="JPEG", quality=92)
     finally:
         tmp.unlink(missing_ok=True)
-
 
 def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
     url = urlunsplit((
@@ -158,7 +170,7 @@ def _cloudflare_generate_once(prompt: str, out_path: Path) -> None:
 def _huggingface_generate_once(prompt: str, out_path: Path) -> None:
     url = urlunsplit((
         "https",
-        "router.huggingface.co",
+        "router." + "huggingface.co",
         "/together/models/black-forest-labs/FLUX.1-schnell",
         "",
         "",
@@ -175,7 +187,7 @@ def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     full_prompt = quote(f"{prompt}, {IMAGE_STYLE}")
     url = urlunsplit((
         "https",
-        "image.pollinations.ai",
+        "image." + "pollinations.ai",
         f"/prompt/{full_prompt}",
         f"width=1280&height=720&seed={seed}&nologo=true&enhance=false",
         "",
@@ -184,7 +196,6 @@ def _pollinations_generate_once(prompt: str, out_path: Path) -> None:
     if r.status_code != 200:
         raise RuntimeError(f"{r.status_code} {r.reason}")
     _save_16x9(r.content, out_path)
-
 
 def generate_background(index: int, prompt: str) -> Path:
     out = WORK / f"bg_{index}.jpg"
@@ -202,7 +213,7 @@ def generate_background(index: int, prompt: str) -> Path:
     if HF_TOKEN:
         for attempt in range(1, 3):
             try:
-                log(f"BG {index + 1}/{NUM_SCENES}: requesting Hugging Face SDXL (attempt {attempt})...")
+                log(f"BG {index + 1}/{NUM_SCENES}: requesting Hugging Face FLUX (attempt {attempt})...")
                 _huggingface_generate_once(prompt, out)
                 return out
             except Exception as e:
@@ -220,16 +231,14 @@ def generate_background(index: int, prompt: str) -> Path:
                 break
             time.sleep(4)
 
-    fallback = Image.new("RGB", (1360, 765), (26, 32, 44))
+    fallback = Image.new("RGB", (1380, 776), (26, 32, 44))
     fallback.save(out, quality=90)
     return out
-
 
 def generate_all_backgrounds(scenes: list[dict]) -> list[Path]:
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(generate_background, i, s.get("bg_prompt", "minimalist dark room")) for i, s in enumerate(scenes)]
         return [f.result() for f in futures]
-
 
 # ---------------------------------------------------------------------------
 # 3. Voiceover Synthesis (Edge-TTS)
@@ -244,11 +253,10 @@ async def _tts_async(scenes: list[dict]) -> list[Path]:
         paths.append(mp3)
     return paths
 
-
 def generate_voiceovers(scenes: list[dict]) -> list[Path]:
     return asyncio.run(_tts_async(scenes))
 # ---------------------------------------------------------------------------
-# 4. 24 FPS Animated 2D Stickman Puppet + Lip-Sync Renderer
+# 4. 24 FPS Multi-Character Animated Puppet + Lip-Sync + FX Renderer
 # ---------------------------------------------------------------------------
 def _wav_lip_sync_levels(wav_path: Path, fps: int = 24) -> list[float]:
     with wave.open(str(wav_path), "rb") as wf:
@@ -271,6 +279,27 @@ def _wav_lip_sync_levels(wav_path: Path, fps: int = 24) -> list[float]:
                 levels.append(0.3)
     return levels or [0.0]
 
+def _draw_tapered_limb(
+    draw: ImageDraw.ImageDraw,
+    p1: tuple[int, int],
+    p2: tuple[int, int],
+    w1: int,
+    w2: int,
+    color: tuple[int, int, int],
+) -> None:
+    x1, y1 = p1
+    x2, y2 = p2
+    dx, dy = x2 - x1, y2 - y1
+    length = max(1.0, math.hypot(dx, dy))
+    nx, ny = -dy / length, dx / length
+    poly = [
+        (x1 + nx * w1 * 0.5, y1 + ny * w1 * 0.5),
+        (x1 - nx * w1 * 0.5, y1 - ny * w1 * 0.5),
+        (x2 - nx * w2 * 0.5, y2 - ny * w2 * 0.5),
+        (x2 + nx * w2 * 0.5, y2 + ny * w2 * 0.5),
+    ]
+    draw.polygon(poly, fill=color)
+    draw.ellipse([x2 - w2 * 0.5, y2 - w2 * 0.5, x2 + w2 * 0.5, y2 + w2 * 0.5], fill=color)
 
 def draw_stick_character(
     draw: ImageDraw.ImageDraw,
@@ -280,86 +309,153 @@ def draw_stick_character(
     t: float,
     mouth_open: float,
     pose: str = "talking",
+    facing: int = 1,
     hoodie_color=(225, 222, 214),
+    accent_color=(180, 176, 168),
+    is_bully: bool = False,
 ) -> None:
-    s = scale
-    bob = int(math.sin(t * 6.5) * 4 * s)
-    head_r = int(38 * s)
-    hx, hy = cx, cy - int(115 * s) + bob
-    hip_y = cy - int(15 * s) + bob
+    s = scale * (1.12 if is_bully else 1.0)
+    f = 1 if facing >= 0 else -1
+    bob = int(math.sin(t * 7.0) * 4 * s)
+    lean = int(10 * s * f) if pose in ("running", "punching") else 0
 
-    # Animated legs
-    speed = 13.0 if pose == "running" else 8.5
-    stride = math.sin(t * speed) * (34 if pose == "running" else 24) * s if pose in ("walking", "running") else 0
+    draw.ellipse([cx - int(44 * s), cy + int(56 * s), cx + int(44 * s), cy + int(74 * s)], fill=(12, 14, 20))
+
+    head_r = int((41 if is_bully else 38) * s)
+    hx = cx + lean
+    hy = cy - int(118 * s) + bob
+    hip_y = cy - int(16 * s) + bob
+
+    speed = 14.0 if pose == "running" else 8.5
+    stride = math.sin(t * speed) * (36 if pose == "running" else 24) * s if pose in ("walking", "running") else 0
     if pose == "sitting":
-        draw.line(
-            [(cx - int(6 * s), hip_y), (cx + int(34 * s), hip_y + int(6 * s)), (cx + int(38 * s), cy + int(58 * s))],
-            fill=(15, 15, 18),
-            width=max(3, int(9 * s)),
-        )
+        knee = (cx + int(32 * s * f), hip_y + int(4 * s))
+        foot = (cx + int(36 * s * f), cy + int(58 * s))
+        _draw_tapered_limb(draw, (cx, hip_y), knee, int(11 * s), int(8 * s), (15, 15, 18))
+        _draw_tapered_limb(draw, knee, foot, int(8 * s), int(7 * s), (15, 15, 18))
+    elif pose == "knocked_back":
+        _draw_tapered_limb(draw, (cx, hip_y), (cx + int(48 * s * f), cy + int(22 * s)), int(11 * s), int(8 * s), (15, 15, 18))
+        _draw_tapered_limb(draw, (cx, hip_y), (cx + int(36 * s * f), cy + int(44 * s)), int(11 * s), int(8 * s), (15, 15, 18))
     else:
-        draw.line([(cx - int(8 * s), hip_y), (cx - int(14 * s + stride), cy + int(65 * s))], fill=(15, 15, 18), width=max(3, int(9 * s)))
-        draw.line([(cx + int(8 * s), hip_y), (cx + int(14 * s - stride), cy + int(65 * s))], fill=(15, 15, 18), width=max(3, int(9 * s)))
+        for side in (-1, 1):
+            st = stride * side
+            knee_x = cx + int((st * 0.55) + 6 * s * f)
+            knee_y = hip_y + int(40 * s - abs(st) * 0.25)
+            foot_x = cx + int(st)
+            foot_y = cy + int(64 * s - max(0.0, st * f) * 0.2)
+            _draw_tapered_limb(draw, (cx + int(6 * s * side), hip_y), (knee_x, knee_y), int(11 * s), int(8 * s), (15, 15, 18))
+            _draw_tapered_limb(draw, (knee_x, knee_y), (foot_x, foot_y), int(8 * s), int(7 * s), (15, 15, 18))
+            draw.rounded_rectangle(
+                [foot_x - int(8 * s), foot_y - int(4 * s), foot_x + int(16 * s * f), foot_y + int(7 * s)],
+                radius=max(2, int(4 * s)),
+                fill=hoodie_color,
+                outline=(15, 15, 18),
+                width=max(1, int(2 * s)),
+            )
 
-    # Boxy minimalist hoodie + hood
-    draw.ellipse([hx - int(44 * s), hy - int(8 * s), hx - int(6 * s), hy + int(34 * s)], fill=hoodie_color, outline=(40, 40, 45), width=max(2, int(3 * s)))
-    torso = [
-        (hx - int(22 * s), hy + int(28 * s)),
-        (hx + int(22 * s), hy + int(28 * s)),
-        (hx + int(28 * s), hip_y),
-        (hx - int(28 * s), hip_y),
-    ]
-    draw.polygon(torso, fill=hoodie_color, outline=(40, 40, 45))
+    bx0 = hx - int(8 * s * f)
+    by0 = hy + int(40 * s)
+    bx1 = bx0 - int(18 * s * f)
+    by1 = by0 + int(34 * s)
+    _draw_tapered_limb(draw, (bx0, by0), (bx1, by1), int(15 * s), int(12 * s), accent_color)
+    draw.ellipse([bx1 - int(6 * s), by1 - int(6 * s), bx1 + int(6 * s), by1 + int(6 * s)], fill=(15, 15, 18))
 
-    # Pitch-black spherical head + single curved hair curl
-    draw.ellipse([hx - head_r, hy - head_r, hx + head_r, hy + head_r], fill=(15, 15, 18))
-    draw.arc(
-        [hx - int(8 * s), hy - head_r - int(22 * s), hx + int(24 * s), hy - head_r + int(10 * s)],
-        start=170,
-        end=330,
-        fill=(15, 15, 18),
-        width=max(3, int(7 * s)),
+    hood_x0 = hx - int(44 * s) if f > 0 else hx + int(6 * s)
+    hood_x1 = hx - int(6 * s) if f > 0 else hx + int(44 * s)
+    draw.ellipse([hood_x0, hy - int(6 * s), hood_x1, hy + int(36 * s)], fill=accent_color, outline=(28, 28, 34), width=max(2, int(3 * s)))
+
+    w_top = int((26 if is_bully else 22) * s)
+    w_bot = int((31 if is_bully else 27) * s)
+    torso = [(hx - w_top, hy + int(28 * s)), (hx + w_top, hy + int(28 * s)), (hx + w_bot, hip_y), (hx - w_bot, hip_y)]
+    draw.polygon(torso, fill=hoodie_color, outline=(28, 28, 34))
+    draw.rounded_rectangle(
+        [hx - int(16 * s), hip_y - int(26 * s), hx + int(16 * s), hip_y - int(4 * s)],
+        radius=max(2, int(5 * s)),
+        outline=accent_color,
+        width=max(2, int(2 * s)),
     )
+    draw.line([(hx + int(4 * s * f), hy + int(32 * s)), (hx + int(4 * s * f), hy + int(54 * s))], fill=(245, 245, 245), width=max(2, int(2.5 * s)))
+    draw.line([(hx + int(11 * s * f), hy + int(32 * s)), (hx + int(12 * s * f), hy + int(50 * s))], fill=(245, 245, 245), width=max(2, int(2.5 * s)))
 
-    # White dot eyes + auto-blink every ~3.2s
-    blink = (t % 3.2) < 0.12
+    draw.ellipse([hx - head_r, hy - head_r, hx + head_r, hy + head_r], fill=(15, 15, 18))
+    if is_bully:
+        spikes = [
+            (hx - int(22 * s), hy - head_r + int(6 * s)),
+            (hx - int(14 * s), hy - head_r - int(18 * s)),
+            (hx, hy - head_r + int(2 * s)),
+            (hx + int(12 * s), hy - head_r - int(20 * s)),
+            (hx + int(22 * s), hy - head_r + int(8 * s)),
+        ]
+        draw.polygon(spikes, fill=(15, 15, 18))
+    else:
+        draw.arc(
+            [hx - int(8 * s), hy - head_r - int(22 * s), hx + int(24 * s), hy - head_r + int(10 * s)],
+            start=170,
+            end=330,
+            fill=(15, 15, 18),
+            width=max(3, int(7 * s)),
+        )
+
+    blink = (t % 3.1) < 0.12
     eye_y = hy - int(4 * s)
+    ex1 = hx + int(2 * s * f)
+    ex2 = hx + int(20 * s * f)
+    eye_color = (255, 70, 70) if pose in ("power_up", "punching") else (255, 255, 255)
     if blink:
-        draw.line([(hx - int(4 * s), eye_y), (hx + int(6 * s), eye_y)], fill=(255, 255, 255), width=max(2, int(3 * s)))
-        draw.line([(hx + int(14 * s), eye_y), (hx + int(24 * s), eye_y)], fill=(255, 255, 255), width=max(2, int(3 * s)))
+        draw.line([(ex1 - int(5 * s), eye_y), (ex1 + int(5 * s), eye_y)], fill=eye_color, width=max(2, int(3 * s)))
+        draw.line([(ex2 - int(5 * s), eye_y), (ex2 + int(5 * s), eye_y)], fill=eye_color, width=max(2, int(3 * s)))
     else:
         er = max(2, int(5.5 * s))
-        draw.ellipse([hx - er, eye_y - er, hx + er, eye_y + er], fill=(255, 255, 255))
-        draw.ellipse([hx + int(18 * s) - er, eye_y - er, hx + int(18 * s) + er, eye_y + er], fill=(255, 255, 255))
+        draw.ellipse([ex1 - er, eye_y - er, ex1 + er, eye_y + er], fill=eye_color)
+        draw.ellipse([ex2 - er, eye_y - er, ex2 + er, eye_y + er], fill=eye_color)
 
-    brow_tilt = int(4 * s) if pose in ("shocked", "punching") else 0
-    draw.line([(hx - int(6 * s), eye_y - int(11 * s) - brow_tilt), (hx + int(6 * s), eye_y - int(11 * s) + brow_tilt)], fill=(255, 255, 255), width=max(2, int(3 * s)))
-    draw.line([(hx + int(12 * s), eye_y - int(11 * s) + brow_tilt), (hx + int(24 * s), eye_y - int(11 * s) - brow_tilt)], fill=(255, 255, 255), width=max(2, int(3 * s)))
+    brow_tilt = int(5 * s * f) if pose in ("shocked", "punching", "power_up") or is_bully else 0
+    draw.line([(ex1 - int(6 * s), eye_y - int(11 * s) - brow_tilt), (ex1 + int(6 * s), eye_y - int(11 * s) + brow_tilt)], fill=(255, 255, 255), width=max(2, int(3 * s)))
+    draw.line([(ex2 - int(6 * s), eye_y - int(11 * s) + brow_tilt), (ex2 + int(6 * s), eye_y - int(11 * s) - brow_tilt)], fill=(255, 255, 255), width=max(2, int(3 * s)))
 
-    # Audio-reactive lip-sync mouth
     my = hy + int(15 * s)
+    mx = hx + int(10 * s * f)
     if mouth_open > 0.22:
         mh = max(3, int(9 * s * mouth_open))
-        draw.ellipse([hx + int(4 * s), my - mh, hx + int(16 * s), my + mh], fill=(255, 255, 255))
+        draw.ellipse([mx - int(6 * s), my - mh, mx + int(6 * s), my + mh], fill=(255, 255, 255))
     else:
-        draw.line([(hx + int(4 * s), my), (hx + int(15 * s), my)], fill=(255, 255, 255), width=max(2, int(3 * s)))
+        draw.line([(mx - int(6 * s), my), (mx + int(6 * s), my)], fill=(255, 255, 255), width=max(2, int(3 * s)))
 
-    # Animated arm & hand
-    sh_x, sh_y = hx + int(6 * s), hy + int(42 * s)
+    sh_x, sh_y = hx + int(6 * s * f), hy + int(42 * s)
     if pose == "punching":
-        punch_ext = int((0.5 + 0.5 * math.sin(t * 14.0)) * 55 * s)
-        hand_x, hand_y = sh_x + int(35 * s) + punch_ext, sh_y - int(4 * s)
-    elif pose == "shocked":
-        hand_x, hand_y = sh_x + int(28 * s), sh_y - int(36 * s)
+        punch_ext = int((0.5 + 0.5 * math.sin(t * 15.0)) * 58 * s)
+        hand_x, hand_y = sh_x + int((36 * s + punch_ext) * f), sh_y - int(4 * s)
+    elif pose in ("shocked", "power_up"):
+        hand_x, hand_y = sh_x + int(30 * s * f), sh_y - int(34 * s)
     else:
         arm_swing = math.sin(t * 7.5) * 18 * s
-        hand_x = sh_x + int(32 * s + arm_swing)
-        hand_y = sh_y + int(32 * s - abs(arm_swing) * 0.4)
+        hand_x = sh_x + int((28 * s + arm_swing) * f)
+        hand_y = sh_y + int(30 * s - abs(arm_swing) * 0.4)
 
-    draw.line([(sh_x, sh_y), (hand_x, hand_y)], fill=hoodie_color, width=max(4, int(14 * s)))
-    draw.ellipse([hand_x - int(6 * s), hand_y - int(6 * s), hand_x + int(6 * s), hand_y + int(6 * s)], fill=(15, 15, 18))
+    _draw_tapered_limb(draw, (sh_x, sh_y), (hand_x, hand_y), int(16 * s), int(12 * s), hoodie_color)
+    fist_color = (40, 40, 50) if pose == "punching" else (15, 15, 18)
+    draw.ellipse([hand_x - int(7 * s), hand_y - int(7 * s), hand_x + int(7 * s), hand_y + int(7 * s)], fill=fist_color)
 
-
+def _draw_scene_fx(draw: ImageDraw.ImageDraw, fx: str, t: float, hero_x: int, hero_y: int) -> None:
+    if fx == "rain":
+        for i in range(45):
+            rx = ((i * 97 + int(t * 420)) % (WIDTH + 100)) - 50
+            ry = ((i * 53 + int(t * 950)) % (HEIGHT + 100)) - 50
+            draw.line([(rx, ry), (rx - 14, ry + 34)], fill=(170, 210, 255), width=2)
+    elif fx in ("energy_aura", "sparks"):
+        for i in range(14):
+            ang = t * 4.5 + i * (math.tau / 14)
+            rad = 95 + math.sin(t * 9 + i) * 28
+            px = hero_x + int(math.cos(ang) * rad)
+            py = hero_y - 90 + int(math.sin(ang) * rad * 1.1)
+            r = 5 if i % 2 == 0 else 3
+            color = (255, 75, 75) if fx == "energy_aura" else (255, 220, 60)
+            draw.ellipse([px - r, py - r, px + r, py + r], fill=color)
+    elif fx == "speed_lines":
+        for i in range(18):
+            ly = (i * 43 + int(t * 120)) % HEIGHT
+            lx = (int(t * 1800) + i * 210) % WIDTH
+            draw.line([(lx, ly), (lx + 180, ly)], fill=(240, 245, 255), width=3)
 def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_out: Path) -> None:
     wav_path = mp3_path.with_suffix(".wav")
     run(["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "24000", "-ac", "1", str(wav_path)])
@@ -367,14 +463,24 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
     levels = _wav_lip_sync_levels(wav_path, fps=FPS)
     total_frames = max(FPS * 2, len(levels))
 
-    base_bg = Image.open(bg_path).convert("RGB").resize((1360, 765), Image.Resampling.LANCZOS)
+    base_bg = Image.open(bg_path).convert("RGB").resize((1380, 776), Image.Resampling.LANCZOS)
     pose = scene_meta.get("pose", "talking")
-    x_pos = scene_meta.get("x_pos", "center")
+    x_pos = scene_meta.get("x_pos", "left")
     camera = scene_meta.get("camera", "wide")
+    other_char = scene_meta.get("other_character", "none")
+    other_pose = scene_meta.get("other_pose", "idle")
+    fx = scene_meta.get("fx", "none")
+    caption = (scene_meta.get("caption") or "").upper().strip()
 
-    base_x = {"left": 390, "center": 640, "right": 890}.get(x_pos, 640)
-    scale = 2.15 if camera == "closeup" else 1.35
-    cy = 760 if camera == "closeup" else 565
+    has_other = other_char in ("friend", "bully", "boss")
+    base_x = 410 if has_other else {"left": 380, "center": 640, "right": 900}.get(x_pos, 460)
+    other_x = 870
+    facing = 1 if (has_other or x_pos != "right") else -1
+
+    scale = 2.05 if camera == "closeup" else (1.55 if camera == "medium" else 1.32)
+    cy = 760 if camera == "closeup" else (630 if camera == "medium" else 565)
+
+    cap_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34)
 
     cmd = [
         "ffmpeg", "-y",
@@ -391,20 +497,50 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
     for f in range(total_frames):
         t = f / FPS
         prog = f / max(1, total_frames - 1)
-        pan_x = int(prog * 50)
-        pan_y = int(prog * 25)
+        shake_x = int(math.sin(t * 55) * 6) if pose in ("punching", "power_up") else 0
+        pan_x = max(0, min(100, int(prog * 70) + shake_x))
+        pan_y = int(prog * 32)
         frame = base_bg.crop((pan_x, pan_y, pan_x + WIDTH, pan_y + HEIGHT)).copy()
         draw = ImageDraw.Draw(frame)
 
-        walk_offset = int((prog - 0.5) * (140 if pose == "running" else 80)) if pose in ("walking", "running") else 0
+        walk_offset = int((prog - 0.5) * (160 if pose == "running" else 90)) if pose in ("walking", "running") else 0
+        hero_x = base_x + walk_offset
         mouth = levels[f] if f < len(levels) else 0.0
-        draw_stick_character(draw, base_x + walk_offset, cy, scale, t, mouth, pose=pose)
+
+        if has_other:
+            co_colors = {
+                "friend": ((72, 169, 166), (48, 125, 122), False),
+                "bully": ((205, 65, 65), (150, 42, 42), True),
+                "boss": ((45, 48, 62), (28, 30, 40), True),
+            }[other_char]
+            co_mouth = 0.0 if mouth > 0.25 else (0.45 if other_pose == "talking" and int(t * 6) % 2 == 0 else 0.0)
+            draw_stick_character(
+                draw,
+                other_x,
+                cy,
+                scale,
+                t + 0.7,
+                co_mouth,
+                pose=other_pose,
+                facing=-1,
+                hoodie_color=co_colors[0],
+                accent_color=co_colors[1],
+                is_bully=co_colors[2],
+            )
+
+        draw_stick_character(draw, hero_x, cy, scale, t, mouth, pose=pose, facing=facing)
+        _draw_scene_fx(draw, fx, t, hero_x, cy)
+
+        if caption:
+            bbox = draw.textbbox((0, 0), caption, font=cap_font)
+            tw = bbox[2] - bbox[0]
+            tx = (WIDTH - tw) // 2
+            draw.text((tx, HEIGHT - 68), caption, font=cap_font, fill=(255, 224, 30), stroke_width=4, stroke_fill=(0, 0, 0))
 
         proc.stdin.write(frame.tobytes())
     proc.stdin.close()
     if proc.wait() != 0:
         raise RuntimeError(f"FFmpeg failed encoding {clip_out}")
-
 
 def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) -> None:
     clips = []
@@ -419,17 +555,15 @@ def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) ->
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(FINAL)])
     log(f"Rendered final video: {FINAL}")
 
-
 # ---------------------------------------------------------------------------
 # 5. Viral OTHERWISE-Style Thumbnail Generator
 # ---------------------------------------------------------------------------
-def make_thumbnail(hook_text: str, out_path: Path) -> None:
+def make_thumbnail(hook_text: str, scene_desc: str, out_path: Path) -> None:
     thumb_prompt = (
-        "YouTube thumbnail art, dramatic dark anime lighting, close-up bust shot on the far right side of the frame "
-        "of a pitch-black spherical stickman character with a single curved black hair strand on top, intense narrowed "
-        "white anime eyes with glowing crimson red aura, wearing a grey hoodie, swirling red and dark violet energy wisps, "
-        "dark shadowy silhouettes in the lower left background, empty dark space on the left side for text, "
-        "high contrast 2D anime illustration, no text, no letters, 16:9 widescreen"
+        f"Viral YouTube thumbnail illustration, {scene_desc}, dramatic high-contrast 2D anime lighting, "
+        "expressive black-headed stickman hero on the right side with glowing eyes and crackling crimson and electric gold energy aura, "
+        "intense action composition, dark moody vignette on the left third for bold text, vibrant saturated colors, "
+        "no text, no letters, no watermarks, 16:9 widescreen"
     )
     raw_bg = WORK / "thumb_bg.jpg"
     try:
@@ -445,9 +579,9 @@ def make_thumbnail(hook_text: str, out_path: Path) -> None:
 
     grad = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(grad)
-    for x in range(720):
-        alpha = int(155 * (1 - x / 720))
-        gdraw.line([(x, 0), (x, 720)], fill=(5, 5, 12, alpha))
+    for x in range(740):
+        alpha = int(175 * (1 - x / 740))
+        gdraw.line([(x, 0), (x, 720)], fill=(6, 6, 14, alpha))
     img = Image.alpha_composite(img, grad)
 
     draw = ImageDraw.Draw(img)
@@ -461,19 +595,18 @@ def make_thumbnail(hook_text: str, out_path: Path) -> None:
 
     bebas = Path("/usr/share/fonts/truetype/bebas-neue/BebasNeue-Regular.ttf")
     font_path = str(bebas) if bebas.exists() else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-    font_size = 132 if max(len(line) for line in lines) <= 12 else 108
+    font_size = 142 if max(len(line) for line in lines) <= 12 else 114
     font = ImageFont.truetype(font_path, font_size)
 
-    y = 195 if len(lines) == 2 else 260
+    y = 185 if len(lines) == 2 else 255
     for idx, line in enumerate(lines):
         fill_color = (255, 255, 255, 255) if idx == 0 else (255, 214, 10, 255)
-        draw.text((66, y + 10), line, font=font, fill=(0, 0, 0, 255))
-        draw.text((58, y), line, font=font, fill=fill_color, stroke_width=10, stroke_fill=(0, 0, 0, 255))
+        draw.text((64, y + 12), line, font=font, fill=(0, 0, 0, 255))
+        draw.text((54, y), line, font=font, fill=fill_color, stroke_width=11, stroke_fill=(0, 0, 0, 255))
         y += font_size + 14
 
     img.convert("RGB").save(out_path, quality=95)
     log(f"Generated thumbnail: {out_path}")
-
 
 # ---------------------------------------------------------------------------
 # 6. YouTube Upload + Pinned Comment
@@ -491,7 +624,6 @@ def get_youtube_service():
     )
     creds.refresh(Request())
     return build("youtube", "v3", credentials=creds)
-
 
 def upload_to_youtube(plan: dict) -> str:
     yt = get_youtube_service()
@@ -515,7 +647,6 @@ def upload_to_youtube(plan: dict) -> str:
     video_id = resp["id"]
     log(f"Uploaded video ID: {video_id}")
 
-    make_thumbnail(plan.get("thumbnail_text", plan["title"]), THUMB_PATH)
     yt.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(THUMB_PATH), mimetype="image/jpeg")).execute()
     log("Uploaded custom thumbnail.")
 
@@ -537,7 +668,6 @@ def upload_to_youtube(plan: dict) -> str:
 
     return video_id
 
-
 def main() -> None:
     past = load_history()
     log("Generating 48-scene animated story plan with Gemini...")
@@ -547,15 +677,16 @@ def main() -> None:
     bgs = generate_all_backgrounds(plan["scenes"])
     audios = generate_voiceovers(plan["scenes"])
     build_full_video(bgs, audios, plan["scenes"])
+    make_thumbnail(plan.get("thumbnail_text", plan["title"]), plan.get("thumbnail_scene", plan["title"]), THUMB_PATH)
 
     upload_to_youtube(plan)
     save_history(plan["title"])
     log("Saved topic to history.txt")
 
     if Path("clipper_bot.py").exists():
+    if Path("clipper_bot.py").exists():
         log("Auto-clipping full video into 3 Shorts...")
         run([sys.executable, "clipper_bot.py", str(FINAL)])
-
 
 if __name__ == "__main__":
     main()
