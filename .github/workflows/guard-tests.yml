@@ -8,7 +8,7 @@ on:
       - "blender_renderer.py"
       - "blender_scene.py"
       - "BLENDER_3D.md"
-      - "story_preview.py"
+      - "scripts/render_story_preview.py"
       - "safe_runner.py"
       - "tests/**"
       - ".github/workflows/**"
@@ -26,6 +26,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python modules
-        run: python -m py_compile publish_guard.py safe_runner.py bot.py blender_renderer.py blender_scene.py story_preview.py
+        run: python -m py_compile publish_guard.py safe_runner.py bot.py blender_renderer.py blender_scene.py scripts/render_story_preview.py
       - name: Run publishing guard tests
         run: python -m unittest discover -s tests -v
