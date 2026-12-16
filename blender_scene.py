@@ -67,6 +67,19 @@ def make_environment(prompt):
         for x in (-6,5):
             cube("Music speaker",(x,2.8,1.45),(1.1,.65,2.3),piano_black,.06)
             sphere("Speaker cone",(x,2.43,1.7),(.32,.08,.32),trim)
+        # Small friendly robot, visibly present when the narration introduces it.
+        robot_body=mat("Robot enamel",(.18,.28,.38),.55,.28)
+        robot_glow=mat("Robot cyan lights",(.08,.85,1),.15,.2,2.2)
+        cube("Tiny robot body",(1.25,.15,1.0),(.72,.55,.82),robot_body,.10)
+        cube("Tiny robot head",(1.25,.10,1.72),(.82,.62,.62),robot_body,.12)
+        for ex in (.98,1.52):
+            sphere("Robot glowing eye",(ex,-.225,1.78),(.085,.045,.085),robot_glow)
+        cube("Robot mouth",(1.25,-.235,1.53),(.20,.045,.045),trim,.015)
+        cube("Robot antenna",(1.25,.10,2.12),(.07,.07,.30),robot_body,.025)
+        sphere("Robot antenna light",(1.25,.10,2.30),(.12,.12,.12),robot_glow)
+        for side in (-1,1):
+            cube("Robot arm",(1.25+side*.48,.12,1.05),(.18,.22,.62),robot_body,.05)
+            sphere("Robot hand",(1.25+side*.48,.10,.72),(.14,.14,.14),robot_glow)
     elif any(k in p for k in ("school","classroom","hallway","locker")):
         cube("School rear wall",(0,4.3,3.2),(20,.4,6.4),wall)
         for x in range(-8,9,2):
@@ -203,14 +216,14 @@ def main():
     if caption:
         # Camera-parented title card stays in the lower safe area instead of crossing the characters.
         panelmat=mat("Caption panel",(.012,.018,.03),roughness=.9)
-        panel=cube("Caption backing",(0,0,0),(8.0,.66,.06),panelmat,.08)
-        panel.parent=camera; panel.location=(0,-2.35,-8.2); panel.rotation_euler=(0,0,0)
+        panel=cube("Caption backing",(0,0,0),(6.6,.66,.06),panelmat,.08)
+        panel.parent=camera; panel.location=(0,-1.48,-8.2); panel.rotation_euler=(0,0,0)
         textmat=mat("3D caption",(1,.78,.12),emission=1)
         bpy.ops.object.text_add()
         label=bpy.context.object; label.name="3D scene caption"; label.data.body=caption.upper()
-        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.28
+        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.23
         label.data.extrude=.006; label.data.materials.append(textmat)
-        label.parent=camera; label.location=(0,-2.35,-8.12); label.rotation_euler=(0,0,0)
+        label.parent=camera; label.location=(0,-1.48,-8.12); label.rotation_euler=(0,0,0)
     if meta.get("fx") in ("energy_aura","sparks"):
         glow=mat("Power effect",(.12,.55,1),emission=3)
         for i in range(12):
