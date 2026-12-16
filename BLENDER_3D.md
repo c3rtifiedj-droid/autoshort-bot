@@ -19,3 +19,12 @@ A passing Python test does not prove Blender's bpy runtime works. A real single-
 Use a test copy of the story assets and run only the render function. Do not run the YouTube upload pipeline for a preview. Keep POSTING_PAUSED=true until the output has been reviewed.
 
 The 48-shot episode may take substantial time because this milestone launches Blender once per shot. Measure runtime and disk use before enabling scheduled rendering.
+
+
+## Visual polish milestone
+
+The next iteration adds scene-level facial expressions and eyebrow shapes, repeated alternating
+walk/run cycles, eased keyframe interpolation, a gentle camera dolly/zoom, and a camera-parented
+caption panel in the lower safe area. Bedroom/home sets are also modeled procedurally.
+These are still procedural block-world animations rather than motion-captured performances;
+review a fresh cloud render before using the renderer for full episodes.
