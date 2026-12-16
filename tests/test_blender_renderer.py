@@ -50,4 +50,12 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("10.0 <= duration <= 15.0",source)
         self.assertNotIn("upload_to_youtube",source)
 
+
+    def test_story_caption_and_robot_are_visible_in_scene_source(self):
+        source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
+        self.assertIn('panel.location=(0,-1.48,-8.2)',source)
+        self.assertIn('label.location=(0,-1.48,-8.12)',source)
+        self.assertIn('Tiny robot head',source)
+        self.assertIn('Robot glowing eye',source)
+
 if __name__=="__main__": unittest.main()
