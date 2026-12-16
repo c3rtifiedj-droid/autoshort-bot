@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class BlenderRendererTests(unittest.TestCase):
     def test_renderer_and_scene_are_valid_python(self):
-        for name in ("blender_renderer.py","blender_scene.py"):
+        for name in ("blender_renderer.py","blender_scene.py","scripts/render_story_preview.py"):
             ast.parse((ROOT/name).read_text(encoding="utf-8"),name)
 
     def test_3d_mode_never_falls_back(self):
