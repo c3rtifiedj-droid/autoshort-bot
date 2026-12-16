@@ -86,6 +86,15 @@ class PublishGuard:
         if os.getenv("GITHUB_ACTIONS", "").lower() != "true":
             return
         branch = os.getenv("PUBLISH_LEDGER_BRANCH", "main")
+        current_branch = subprocess.run(
+            ["git", "branch", "--show-current"], check=True,
+            capture_output=True, text=True,
+        ).stdout.strip()
+        if current_branch != branch:
+            raise PublishGuardError(
+                f"Ledger persistence must run from the {branch!r} branch, not "
+                f"{current_branch!r}; refusing to publish."
+            )
         relative_path = self.ledger_path.resolve().relative_to(Path.cwd().resolve())
         commands = [
             ["git", "config", "user.name", "github-actions[bot]"],
@@ -240,6 +249,7 @@ class PublishGuard:
         data["published_history"] = history[-1000:]
         data["pending"] = None
         self._save(data)
+        self._git_persist_reservation()
 
 
 def main() -> None:
@@ -259,7 +269,7 @@ def main() -> None:
         raise SystemExit("There is no pending upload to resolve.")
     if args.confirm_published:
         guard.mark_published(args.confirm_published)
-        print("Pending reservation marked as published. Commit the updated ledger.")
+        print("Pending reservation marked as published and persisted.")
     else:
         data["pending"] = None
         guard._save(data)
