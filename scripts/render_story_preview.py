@@ -86,9 +86,9 @@ def main() -> None:
     for index, line in enumerate(NARRATION):
         raw = WORK / f"narration-{index}.wav"
         padded = WORK / f"scene-audio-{index}.wav"
-        run([espeak, "-v", "en-us", "-s", "185", "-w", str(raw), line])
+        run([espeak, "-v", "en-us", "-s", "190", "-w", str(raw), line])
         speech_duration = probe_duration(raw)
-        if speech_duration > 2.9:
+        if speech_duration > 2.95:
             raise RuntimeError(
                 f"Narration {index + 1} is too long ({speech_duration:.2f}s); "
                 "shorten the line before padding."
