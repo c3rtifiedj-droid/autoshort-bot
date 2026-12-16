@@ -28,3 +28,10 @@ walk/run cycles, eased keyframe interpolation, a gentle camera dolly/zoom, and a
 caption panel in the lower safe area. Bedroom/home sets are also modeled procedurally.
 These are still procedural block-world animations rather than motion-captured performances;
 review a fresh cloud render before using the renderer for full episodes.
+
+
+## End-to-end short-story preview
+
+Run the manual **Blender 3D short story preview** workflow to render a narrated four-scene story (target 10–15 seconds) through the same `build_full_video_3d` pipeline used by production rendering. It uses local `espeak-ng` narration and procedural Blender sets, then verifies duration plus video/audio streams and uploads `blender-3d-short-story-preview`.
+
+The preview script is deliberately separate from `bot.py`: it never calls the YouTube uploader, thumbnail uploader, or publishing pipeline. It is safe to run while `POSTING_PAUSED=true`. Review the full MP4 before considering production use.
