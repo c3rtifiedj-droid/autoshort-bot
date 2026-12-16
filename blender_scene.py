@@ -152,7 +152,7 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
     if pose in ("walking","running"):
         for frame,z in ((1,0),(max(2,end//2),.10 if pose=="running" else .025),(end,0)):
-            root.location.z=z; root.keyframe_insert(data_path="location",frame=frame)
+            root.location.z=z; root.keyframe_insert(data_path="location",index=2,frame=frame)
     elif pose in ("shocked","power_up"):
         root.location.z=.12; root.keyframe_insert(data_path="location",frame=1); root.location.z=0; root.keyframe_insert(data_path="location",frame=end); mouth.scale.z=2.4
     elif pose=="knocked_back":
