@@ -54,6 +54,19 @@ def make_environment(prompt):
             cube("Diner counter",(x,.6,1),(2.7,.9,1.8),wood); cube("Countertop",(x,.55,1.95),(2.85,1,.15),trim)
             for dx in (-.7,.7):
                 cube("Stool seat",(x+dx,-.8,.72),(.65,.65,.16),trim); cube("Stool stem",(x+dx,-.8,.36),(.12,.12,.6),concrete)
+    elif any(k in p for k in ("music room","band room","music classroom")):
+        cube("Music room rear wall",(0,4.3,3.2),(20,.4,6.4),wall)
+        for x in (-6,-3,0,3,6):
+            cube("Acoustic wall panel",(x,4.05,3.1),(1.5,.08,2.4),glass,.04)
+        cube("Music stage",(0,1.8,.18),(11,4,.36),wood,.08)
+        cube("Keyboard body",(-2,.4,1.18),(3.2,.8,.38),dark,.05)
+        for i in range(21):
+            cube("Keyboard white key",(-3.38+i*.138,-.04,1.42),(.13,.42,.09),mat("Ivory key",(.92,.92,.88)),.01)
+        for i in (1,2,4,5,6,8,9,11,12,13,15,16,18,19):
+            cube("Keyboard black key",(-3.38+i*.138,-.20,1.49),(.075,.22,.10),dark,.008)
+        for x in (-6,5):
+            cube("Music speaker",(x,2.8,1.45),(1.1,.65,2.3),dark,.06)
+            sphere("Speaker cone",(x,2.43,1.7),(.32,.08,.32),trim)
     elif any(k in p for k in ("school","classroom","hallway","locker")):
         cube("School rear wall",(0,4.3,3.2),(20,.4,6.4),wall)
         for x in range(-8,9,2):
