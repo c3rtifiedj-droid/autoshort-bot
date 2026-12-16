@@ -1,6 +1,9 @@
 name: Blender 3D short story preview
 
 on:
+  push:
+    branches:
+      - feature/3d-character-camera-polish
   workflow_dispatch:
 
 permissions:
