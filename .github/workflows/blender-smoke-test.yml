@@ -1,0 +1,66 @@
+name: Blender 3D cloud smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blender-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render-one-scene:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out renderer
+        uses: actions/checkout@v4
+
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg
+          blender --version
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Render one fully 3D test scene
+        run: |
+          mkdir -p preview
+          blender --background --factory-startup --python blender_scene.py -- \
+            --output "$GITHUB_WORKSPACE/preview/blender-smoke-test.mp4" \
+            --duration 2.0 \
+            --scene-json '{"bg_prompt":"school hallway with lockers","pose":"walking","other_character":"friend","other_pose":"idle","caption":"BLENDER 3D SMOKE TEST","camera":"medium","fx":"energy_aura"}'
+
+      - name: Validate rendered video
+        run: |
+          test -s preview/blender-smoke-test.mp4
+          ffprobe -v error -show_entries stream=codec_type,width,height -show_entries format=duration -of json preview/blender-smoke-test.mp4
+          python - <<'PY'
+          import json, subprocess
+          path = "preview/blender-smoke-test.mp4"
+          raw = subprocess.check_output([
+              "ffprobe", "-v", "error", "-show_entries",
+              "stream=codec_type,width,height", "-show_entries",
+              "format=duration", "-of", "json", path
+          ], text=True)
+          data = json.loads(raw)
+          streams = data.get("streams", [])
+          assert any(s.get("codec_type") == "video" for s in streams), data
+          video = next(s for s in streams if s.get("codec_type") == "video")
+          assert video.get("width", 0) >= 640 and video.get("height", 0) >= 360, video
+          duration = float(data.get("format", {}).get("duration", 0))
+          assert duration >= 1.5, data
+          print(f"Validated 3D preview: {video['width']}x{video['height']}, {duration:.2f}s")
+          PY
+
+      - name: Save preview video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-3d-smoke-preview
+          path: preview/blender-smoke-test.mp4
+          if-no-files-found: warn
+          retention-days: 7
