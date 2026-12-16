@@ -31,6 +31,7 @@ jobs:
           espeak-ng --version | head -n 1
 
       - name: Render complete narrated 10–15 second 3D story
+        timeout-minutes: 35
         env:
           BLENDER_BIN: blender
           LIBGL_ALWAYS_SOFTWARE: "1"
