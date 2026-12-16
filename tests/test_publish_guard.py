@@ -16,6 +16,7 @@ class PublishGuardTests(unittest.TestCase):
             "PUBLISH_TIMEZONE": "America/New_York",
             "MAX_DAILY_POSTS": "99",
             "POSTING_PAUSED": "",
+            "GITHUB_ACTIONS": "",
         })
         self.env.start()
         self.guard = PublishGuard(self.ledger)
