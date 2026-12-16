@@ -41,7 +41,7 @@ def make_environment(prompt):
     """Create a modeled set from scene text; deliberately no image textures or backdrop planes."""
     p=str(prompt).lower()
     floor=mat("Environment ground",(0.075,0.10,0.15)); wall=mat("Environment walls",(0.12,0.17,0.25))
-    trim=mat("Environment trim",(0.95,0.55,0.12),0.15); glass=mat("Blue glass",(0.08,0.38,0.55),0.25,0.2)
+    trim=mat("Environment trim",(0.95,0.55,0.12),0.15); glass=mat("Blue glass",(0.08,0.38,0.55),0.25,0.2); piano_black=mat("Piano black",(.025,.035,.055))
     green=mat("Foliage",(0.08,0.34,0.18)); concrete=mat("Concrete",(0.22,0.25,0.30)); wood=mat("Warm wood",(0.34,0.17,0.075))
     cube("Ground platform",(0,1,-0.18),(24,22,0.35),floor)
     if any(k in p for k in ("diner","restaurant","cafe","shop","store")):
@@ -59,13 +59,13 @@ def make_environment(prompt):
         for x in (-6,-3,0,3,6):
             cube("Acoustic wall panel",(x,4.05,3.1),(1.5,.08,2.4),glass,.04)
         cube("Music stage",(0,1.8,.18),(11,4,.36),wood,.08)
-        cube("Keyboard body",(-2,.4,1.18),(3.2,.8,.38),dark,.05)
+        cube("Keyboard body",(-2,.4,1.18),(3.2,.8,.38),piano_black,.05)
         for i in range(21):
             cube("Keyboard white key",(-3.38+i*.138,-.04,1.42),(.13,.42,.09),mat("Ivory key",(.92,.92,.88)),.01)
         for i in (1,2,4,5,6,8,9,11,12,13,15,16,18,19):
-            cube("Keyboard black key",(-3.38+i*.138,-.20,1.49),(.075,.22,.10),dark,.008)
+            cube("Keyboard black key",(-3.38+i*.138,-.20,1.49),(.075,.22,.10),piano_black,.008)
         for x in (-6,5):
-            cube("Music speaker",(x,2.8,1.45),(1.1,.65,2.3),dark,.06)
+            cube("Music speaker",(x,2.8,1.45),(1.1,.65,2.3),piano_black,.06)
             sphere("Speaker cone",(x,2.43,1.7),(.32,.08,.32),trim)
     elif any(k in p for k in ("school","classroom","hallway","locker")):
         cube("School rear wall",(0,4.3,3.2),(20,.4,6.4),wall)
