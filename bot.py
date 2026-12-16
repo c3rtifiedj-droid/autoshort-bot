@@ -545,6 +545,11 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
         raise RuntimeError(f"FFmpeg failed encoding {clip_out}")
 
 def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) -> None:
+    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+        from blender_renderer import build_full_video_3d
+        build_full_video_3d(bgs, audios, scenes, FINAL)
+        return
+
     clips = []
     for i, scene in enumerate(scenes):
         log(f"Animating scene {i + 1}/{NUM_SCENES} ({scene.get('pose', 'talking')}, {scene.get('camera', 'wide')})...")
