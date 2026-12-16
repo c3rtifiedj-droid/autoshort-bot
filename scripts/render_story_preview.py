@@ -8,11 +8,12 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-from blender_renderer import build_full_video_3d
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from blender_renderer import build_full_video_3d
 OUT = ROOT / "preview"
 WORK = OUT / "story-work"
 FINAL = OUT / "short-story-preview.mp4"
