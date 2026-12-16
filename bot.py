@@ -568,7 +568,7 @@ def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) ->
 def make_thumbnail(hook_text: str, scene_desc: str, out_path: Path) -> None:
     thumb_prompt = (
         f"Viral YouTube thumbnail, cinematic 3D block-world game scene, {scene_desc}, dramatic high-contrast 3D lighting, "
-        "expressive black-headed stickman hero on the right side with glowing eyes and crackling crimson and electric gold energy aura, "
+        "expressive blocky game-avatar hero on the right side with glowing eyes and crackling crimson and electric gold energy aura, "
         "intense action composition, dark moody vignette on the left third for bold text, vibrant saturated colors, "
         "no text, no letters, no watermarks, 16:9 widescreen"
     )
@@ -643,7 +643,7 @@ def upload_to_youtube(plan: dict) -> str:
         "snippet": {
             "title": plan["title"][:100],
             "description": plan.get("description", ""),
-            "tags": ["WhatIf", "Animation", "Anime", "Storytime", "Stickman"],
+            "tags": ["WhatIf", "3D Animation", "Roblox Style", "Storytime", "Block World"],
             "categoryId": "24",
         },
         "status": {
