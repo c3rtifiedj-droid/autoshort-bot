@@ -120,14 +120,23 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
             obj.rotation_mode="XYZ"
             for step in range(cycles*2+1):
                 frame=1+int((end-1)*step/(cycles*2))
-                obj.rotation_euler[1]=side*(.42*math.sin(step*math.pi))
+                # Quarter-cycle samples create alternating forward/back swings.
+                phase=math.sin(step*math.pi/2)
+                obj.rotation_euler[1]=side*(.48*phase)
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
         for obj,side in legs:
             obj.rotation_mode="XYZ"
             for step in range(cycles*2+1):
                 frame=1+int((end-1)*step/(cycles*2))
-                obj.rotation_euler[1]=side*(.58*math.sin(step*math.pi))
+                phase=math.sin(step*math.pi/2)
+                obj.rotation_euler[1]=-side*(.62*phase)
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
+        # A small forward drift makes walking/running readable in a medium shot.
+        stride=.42 if pose=="walking" else .78
+        for step in range(cycles*2+1):
+            frame=1+int((end-1)*step/(cycles*2))
+            root.location.x=x+stride*step/(cycles*2)
+            root.keyframe_insert(data_path="location",index=0,frame=frame)
     else:
         for obj,side in arms:
             obj.rotation_mode="XYZ"; obj.rotation_euler[1]=side*(.95 if pose in ("shocked","power_up") else .12)
