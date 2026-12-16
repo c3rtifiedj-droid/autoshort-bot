@@ -1,0 +1,60 @@
+name: Narrated 3D short-story preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: narrated-3d-story-preview
+  cancel-in-progress: true
+
+jobs:
+  render-story:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      EGL_PLATFORM: "surfaceless"
+    steps:
+      - name: Check out the story renderer
+        uses: actions/checkout@v4
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg libegl1 libgl1 libegl-mesa0 libglx-mesa0 libgbm1
+          blender --version
+          ffmpeg -version | head -n 1
+      - name: Install narration dependency
+        run: python -m pip install --upgrade edge-tts
+      - name: Render four-scene narrated 3D story
+        run: python story_preview.py
+      - name: Validate complete short story
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          path = "story-preview.mp4"
+          raw = subprocess.check_output([
+              "ffprobe", "-v", "error", "-show_entries",
+              "stream=codec_type,width,height", "-show_entries",
+              "format=duration", "-of", "json", path
+          ], text=True)
+          data = json.loads(raw)
+          streams = data.get("streams", [])
+          video = next((s for s in streams if s.get("codec_type") == "video"), None)
+          audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+          assert video and audio, data
+          assert video.get("width") == 1280 and video.get("height") == 720, video
+          duration = float(data.get("format", {}).get("duration", 0))
+          assert 10.0 <= duration <= 15.0, f"Expected 10–15 seconds, got {duration:.2f}"
+          print(f"Validated narrated story: {video['width']}x{video['height']}, {duration:.2f}s, video+audio")
+          PY
+      - name: Upload complete story preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: narrated-3d-short-story
+          path: story-preview.mp4
+          if-no-files-found: warn
+          retention-days: 7
