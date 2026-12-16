@@ -1,0 +1,68 @@
+# Publishing safeguards
+
+The scheduled story publisher is configured for **9:00 AM, 12:00 PM, and 9:00 PM**
+in `America/New_York`. GitHub Actions applies the timezone's daylight-saving rules.
+
+## Hard safeguards
+
+- Maximum of **three successful story uploads per Eastern calendar day**. The code clamps
+  the configured maximum to three; it cannot be raised through a workflow variable.
+- A single Actions concurrency group prevents overlapping publisher runs.
+- A persistent ledger records successful uploads and exact video hashes.
+- The ledger is pushed to the default branch **before** an upload starts. If an upload's
+  result is uncertain, its reservation remains pending and later runs stop rather than
+  risking a duplicate.
+- The video must pass FFprobe checks for video and audio streams, minimum resolution,
+  duration, and non-trivial file size. The thumbnail must exist and be non-trivial.
+- Duplicate normalized titles and identical video files are rejected.
+- `POSTING_PAUSED=true` in repository Actions variables is an emergency stop.
+- API credentials stay in GitHub Actions Secrets, never in source files.
+- The automatic clipper call is disabled in the story workflow. The separate
+  `clip_video.yml` workflow remains available and is not counted as one of the
+  three daily story uploads.
+
+## Required Actions secrets
+
+Keep these configured under **Settings → Secrets and variables → Actions → Secrets**:
+
+- `GEMINI_API_KEY`
+- `YT_CLIENT_ID`
+- `YT_CLIENT_SECRET`
+- `YT_REFRESH_TOKEN`
+
+Optional background-image providers:
+
+- `CF_ACCOUNT_ID` and `CF_API_TOKEN`
+- `HF_TOKEN`
+
+No secret is needed for the emergency pause. Add the repository Actions variable
+`POSTING_PAUSED` and set it to `true` to stop publishing, or `false` to resume.
+
+## Interrupted upload recovery
+
+If a run stops after reserving an upload, the next run deliberately refuses to publish.
+First inspect YouTube Studio and search for the pending title:
+
+1. If the video exists, copy its YouTube video ID and run
+   `python publish_guard.py --confirm-published VIDEO_ID`.
+2. If it definitely does not exist, run
+   `python publish_guard.py --confirm-not-published`.
+3. Commit and push the updated `state/publish_ledger.json` before resuming.
+
+Never clear a pending reservation without checking YouTube Studio. This is the duplicate
+prevention mechanism for the case where a network failure happens after YouTube accepted
+an upload.
+
+## Current renderer status
+
+This hardening change intentionally keeps the existing renderer and uploader intact.
+The current `bot.py` still renders the existing 2D stickman format. The agreed Roblox-style
+3D/Blender animation backend and hosted AI-video provider adapters are a separate next
+implementation stage; this change does not pretend that conversion is already complete.
+
+## Reliability note
+
+GitHub documents that scheduled workflows run from the default branch and that public
+repositories can have scheduled workflows automatically disabled after 60 days without
+repository activity. Check the Actions tab periodically. GitHub also notes scheduled runs
+can be delayed during periods of high load.
