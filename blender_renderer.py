@@ -1,74 +1,41 @@
 #!/usr/bin/env python3
-"""Orchestrate Blender 3D scene renders and mux the existing voiceovers."""
+"""Render fully 3D story shots with Blender and mux existing voiceovers."""
 from __future__ import annotations
-
-import json
-import os
-import shutil
-import subprocess
+import json, os, shutil, subprocess
 from pathlib import Path
 
-
 def _run(command: list[str]) -> None:
-    result = subprocess.run(command, capture_output=True, text=True)
+    result=subprocess.run(command,capture_output=True,text=True)
     if result.returncode:
-        raise RuntimeError(
-            f"3D render command failed ({' '.join(command[:5])}): "
-            f"{result.stderr[-1600:]}"
-        )
-
+        raise RuntimeError(f"3D render command failed ({' '.join(command[:5])}): {result.stderr[-2000:]}")
 
 def _duration(audio: Path) -> float:
-    result = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
-        capture_output=True, text=True, check=True,
-    )
-    return max(2.0, float(result.stdout.strip()) + 0.12)
+    result=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(audio)],capture_output=True,text=True,check=True)
+    return max(2.0,float(result.stdout.strip())+.12)
 
+def _require_file(path: Path,label: str) -> None:
+    if not path.is_file() or path.stat().st_size==0: raise FileNotFoundError(f"{label} is missing or empty: {path}")
 
-def build_full_video_3d(backgrounds: list[Path], audios: list[Path],
-                        scenes: list[dict], final_path: Path = Path("final.mp4")) -> None:
-    blender = os.getenv("BLENDER_BIN") or shutil.which("blender")
-    if not blender:
-        raise RuntimeError(
-            "RENDER_ENGINE=blender3d was selected, but Blender is not installed. "
-            "Install Blender or set RENDER_ENGINE=2d to use the existing renderer."
-        )
-    if not backgrounds or len(backgrounds) != len(audios) or len(audios) != len(scenes):
-        raise ValueError("3D renderer requires matching non-empty background, audio, and scene lists.")
-
-    work = Path("work")
-    work.mkdir(exist_ok=True)
-    script = Path(__file__).with_name("blender_scene.py").resolve()
-    clips: list[Path] = []
-
-    for index, (background, audio, metadata) in enumerate(zip(backgrounds, audios, scenes)):
-        duration = _duration(Path(audio))
-        raw_video = (work / f"blender_scene_{index:03d}.mp4").resolve()
-        clip = (work / f"scene_{index:03d}.mp4").resolve()
-        scene_json = json.dumps(metadata, ensure_ascii=False, separators=(",", ":"))
-        print(f"[3d] Rendering scene {index + 1}/{len(scenes)} with Blender...", flush=True)
-        _run([
-            blender, "--background", "--factory-startup", "--python", str(script),
-            "--", "--background", str(Path(background).resolve()),
-            "--output", str(raw_video), "--duration", f"{duration:.3f}",
-            "--scene-json", scene_json,
-        ])
-        _run([
-            "ffmpeg", "-y", "-i", str(raw_video), "-i", str(Path(audio).resolve()),
-            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-            "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(clip),
-        ])
-        raw_video.unlink(missing_ok=True)
-        clips.append(clip)
-
-    concat_file = (work / "concat_3d.txt").resolve()
-    concat_file.write_text(
-        "".join(f"file '{clip.as_posix()}'\n" for clip in clips), encoding="utf-8"
-    )
-    _run([
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-        "-c", "copy", "-movflags", "+faststart", str(final_path.resolve()),
-    ])
-    print(f"[3d] Finished 3D story video: {final_path}", flush=True)
+def build_full_video_3d(audios: list[Path],scenes: list[dict],final_path: Path=Path("final.mp4")) -> None:
+    blender=os.getenv("BLENDER_BIN") or shutil.which("blender"); ffmpeg=shutil.which("ffmpeg"); ffprobe=shutil.which("ffprobe")
+    if not blender: raise RuntimeError("3D mode requires Blender; it will not fall back to 2D.")
+    if not ffmpeg or not ffprobe: raise RuntimeError("3D mode requires both FFmpeg and FFprobe.")
+    if not audios or len(audios)!=len(scenes): raise ValueError("3D renderer requires matching non-empty audio and scene lists.")
+    work=Path("work"); work.mkdir(exist_ok=True); script=Path(__file__).with_name("blender_scene.py").resolve(); clips=[]
+    for i,(audio_value,metadata) in enumerate(zip(audios,scenes)):
+        audio=Path(audio_value).resolve(); _require_file(audio,"Voiceover"); duration=_duration(audio)
+        raw=(work/f"blender_scene_{i:03d}.mp4").resolve(); clip=(work/f"scene_{i:03d}.mp4").resolve()
+        raw.unlink(missing_ok=True); clip.unlink(missing_ok=True)
+        print(f"[3d] Rendering fully 3D scene {i+1}/{len(scenes)}...",flush=True)
+        _run([blender,"--background","--factory-startup","--python",str(script),"--","--output",str(raw),"--duration",f"{duration:.3f}","--scene-json",json.dumps(metadata,ensure_ascii=False,separators=(",",":"))])
+        _require_file(raw,"Blender render")
+        _run([ffmpeg,"-y","-i",str(raw),"-i",str(audio),"-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
+        _require_file(clip,"Muxed scene"); raw.unlink(missing_ok=True); clips.append(clip)
+    concat=(work/"concat_3d.txt").resolve(); concat.write_text("".join(f"file '{c.as_posix()}'\n" for c in clips),encoding="utf-8")
+    final=final_path.resolve(); final.parent.mkdir(parents=True,exist_ok=True)
+    _run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),"-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",str(final)])
+    _require_file(final,"Final 3D video")
+    probe=subprocess.run([ffprobe,"-v","error","-show_entries","stream=codec_type","-of","json",str(final)],capture_output=True,text=True,check=True)
+    types={s.get("codec_type") for s in json.loads(probe.stdout).get("streams",[])}
+    if not {"video","audio"}.issubset(types): raise RuntimeError("Final 3D video is missing an audio or video stream.")
+    print(f"[3d] Finished fully 3D story video: {final}",flush=True)
