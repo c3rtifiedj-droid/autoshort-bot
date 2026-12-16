@@ -1,0 +1,21 @@
+# Fully 3D Blender story renderer
+
+The blender3d engine builds characters, sets, props, lighting, effects, and camera in Blender. It does not place 2D generated backgrounds behind 3D characters. Story background descriptions are interpreted to choose and dress a fully modeled 3D set, such as school lockers, diner counters, park trees, or city streets.
+
+## Rendering mode
+
+Set RENDER_ENGINE=blender3d to use Blender. If Blender, FFmpeg, or FFprobe is unavailable, the run stops with an error; it never silently falls back to 2D. The legacy renderer is a separate explicit mode (RENDER_ENGINE=2d).
+
+Blender 4.x and FFmpeg/FFprobe are required. Blender is open-source and runs locally or on a configured runner. This backend does not call a hosted AI video API, so it does not depend on paid AI-video credits.
+
+## Current milestone and limitations
+
+This is a procedural 3D foundation, not a finished cinematic animation system. It includes block-style characters, basic pose-specific limb movement, simple location-aware 3D sets, captions, lighting, power-effect particles, and camera framing. More set types, detailed character rigs, lip sync, and richer motion can be added after reviewing actual renders.
+
+A passing Python test does not prove Blender's bpy runtime works. A real single-shot smoke render and a short sample review are required before production.
+
+## Safe preview
+
+Use a test copy of the story assets and run only the render function. Do not run the YouTube upload pipeline for a preview. Keep POSTING_PAUSED=true until the output has been reviewed.
+
+The 48-shot episode may take substantial time because this milestone launches Blender once per shot. Measure runtime and disk use before enabling scheduled rendering.

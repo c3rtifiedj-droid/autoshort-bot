@@ -72,7 +72,7 @@ def save_history(title: str) -> None:
 def generate_plan(past_topics: list[str]) -> dict:
     avoid = "\n".join(f"- {t}" for t in past_topics[-40:]) or "- None yet"
     prompt = f"""
-You are the showrunner and animation director for a viral 2D stickman 'What If' YouTube channel (like OTHERWISE).
+You are the showrunner and animation director for a cinematic 3D block-world 'What If' YouTube channel with expressive Roblox-inspired characters and fully modeled environments.
 Create an original, fast-paced, emotionally gripping 2nd-person ('you') story where an ordinary teenager suddenly wakes up with an impossible power or ability in real life.
 
 Do NOT repeat any of these past topics:
@@ -96,7 +96,7 @@ Return ONLY valid JSON with this exact schema:
     {{
       "narration": "12-18 word spoken line for this 3-4 second shot.",
       "caption": "SHORT 4-6 WORD PUNCHY SUBTITLE",
-      "bg_prompt": "Rich flat 2D vector cartoon background with detailed props, lighting, and depth (e.g. neon diner booth, rainy alley, crowded school hallway). NO people or characters.",
+      "bg_prompt": "Describe a fully modeled 3D environment and its physical props (e.g. neon diner interior with booths and counters, rainy city street with buildings, detailed school hallway with lockers). No flat illustration or image backdrop.",
       "pose": "walking | running | talking | shocked | punching | sitting | power_up",
       "x_pos": "left | center | right",
       "camera": "wide | medium | closeup",
@@ -545,6 +545,11 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
         raise RuntimeError(f"FFmpeg failed encoding {clip_out}")
 
 def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) -> None:
+    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+        from blender_renderer import build_full_video_3d
+        build_full_video_3d(audios, scenes, FINAL)
+        return
+
     clips = []
     for i, scene in enumerate(scenes):
         log(f"Animating scene {i + 1}/{NUM_SCENES} ({scene.get('pose', 'talking')}, {scene.get('camera', 'wide')})...")
@@ -562,22 +567,27 @@ def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) ->
 # ---------------------------------------------------------------------------
 def make_thumbnail(hook_text: str, scene_desc: str, out_path: Path) -> None:
     thumb_prompt = (
-        f"Viral YouTube thumbnail illustration, {scene_desc}, dramatic high-contrast 2D anime lighting, "
-        "expressive black-headed stickman hero on the right side with glowing eyes and crackling crimson and electric gold energy aura, "
+        f"Viral YouTube thumbnail, cinematic 3D block-world game scene, {scene_desc}, dramatic high-contrast 3D lighting, "
+        "expressive blocky game-avatar hero on the right side with glowing eyes and crackling crimson and electric gold energy aura, "
         "intense action composition, dark moody vignette on the left third for bold text, vibrant saturated colors, "
         "no text, no letters, no watermarks, 16:9 widescreen"
     )
     raw_bg = WORK / "thumb_bg.jpg"
-    try:
-        if CF_ACCOUNT_ID and CF_API_TOKEN:
-            _cloudflare_generate_once(thumb_prompt, raw_bg)
-        elif HF_TOKEN:
-            _huggingface_generate_once(thumb_prompt, raw_bg)
-        else:
-            _pollinations_generate_once(thumb_prompt, raw_bg)
+    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+        # Reuse an actual rendered 3D frame; no generated 2D scenery is needed.
+        run(["ffmpeg", "-y", "-ss", "00:00:05", "-i", str(FINAL), "-frames:v", "1", str(raw_bg)])
         img = Image.open(raw_bg).convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
-    except Exception:
-        img = Image.open(WORK / "bg_0.jpg").convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
+    else:
+        try:
+            if CF_ACCOUNT_ID and CF_API_TOKEN:
+                _cloudflare_generate_once(thumb_prompt, raw_bg)
+            elif HF_TOKEN:
+                _huggingface_generate_once(thumb_prompt, raw_bg)
+            else:
+                _pollinations_generate_once(thumb_prompt, raw_bg)
+            img = Image.open(raw_bg).convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
+        except Exception:
+            img = Image.open(WORK / "bg_0.jpg").convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
 
     grad = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(grad)
@@ -633,7 +643,7 @@ def upload_to_youtube(plan: dict) -> str:
         "snippet": {
             "title": plan["title"][:100],
             "description": plan.get("description", ""),
-            "tags": ["WhatIf", "Animation", "Anime", "Storytime", "Stickman"],
+            "tags": ["WhatIf", "3D Animation", "Roblox Style", "Storytime", "Block World"],
             "categoryId": "24",
         },
         "status": {
@@ -672,11 +682,15 @@ def upload_to_youtube(plan: dict) -> str:
 
 def main() -> None:
     past = load_history()
-    log("Generating 48-scene animated story plan with Gemini...")
+    log("Generating 48-scene fully 3D block-world story plan with Gemini...")
     plan = generate_plan(past)
     log(f"Title: {plan['title']} | Thumbnail Hook: {plan.get('thumbnail_text')}")
 
-    bgs = generate_all_backgrounds(plan["scenes"])
+    # Blender builds the sets itself, so skip unused 2D scene-image generation.
+    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+        bgs = []
+    else:
+        bgs = generate_all_backgrounds(plan["scenes"])
     audios = generate_voiceovers(plan["scenes"])
     build_full_video(bgs, audios, plan["scenes"])
     make_thumbnail(plan.get("thumbnail_text", plan["title"]), plan.get("thumbnail_scene", plan["title"]), THUMB_PATH)

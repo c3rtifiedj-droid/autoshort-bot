@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "publish_guard.py"
+      - "bot.py"
+      - "blender_renderer.py"
+      - "blender_scene.py"
+      - "BLENDER_3D.md"
       - "safe_runner.py"
       - "tests/**"
       - ".github/workflows/**"
@@ -21,6 +25,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python modules
-        run: python -m py_compile publish_guard.py safe_runner.py bot.py
+        run: python -m py_compile publish_guard.py safe_runner.py bot.py blender_renderer.py blender_scene.py
       - name: Run publishing guard tests
         run: python -m unittest discover -s tests -v
