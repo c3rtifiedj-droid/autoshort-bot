@@ -5,9 +5,10 @@ import json, os, shutil, subprocess
 from pathlib import Path
 
 def _run(command: list[str]) -> None:
-    result=subprocess.run(command,capture_output=True,text=True)
-    if result.returncode:
-        raise RuntimeError(f"3D render command failed ({' '.join(command[:5])}): {result.stderr[-2000:]}")
+    # Stream Blender/FFmpeg output directly to Actions so long renders show
+    # genuine progress instead of appearing frozen until the process exits.
+    print(f"[3d] Running: {' '.join(command[:4])} ...", flush=True)
+    subprocess.run(command, check=True)
 
 def _duration(audio: Path) -> float:
     result=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(audio)],capture_output=True,text=True,check=True)
