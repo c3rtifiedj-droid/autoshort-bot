@@ -573,16 +573,21 @@ def make_thumbnail(hook_text: str, scene_desc: str, out_path: Path) -> None:
         "no text, no letters, no watermarks, 16:9 widescreen"
     )
     raw_bg = WORK / "thumb_bg.jpg"
-    try:
-        if CF_ACCOUNT_ID and CF_API_TOKEN:
-            _cloudflare_generate_once(thumb_prompt, raw_bg)
-        elif HF_TOKEN:
-            _huggingface_generate_once(thumb_prompt, raw_bg)
-        else:
-            _pollinations_generate_once(thumb_prompt, raw_bg)
+    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+        # Reuse an actual rendered 3D frame; no generated 2D scenery is needed.
+        run(["ffmpeg", "-y", "-ss", "00:00:05", "-i", str(FINAL), "-frames:v", "1", str(raw_bg)])
         img = Image.open(raw_bg).convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
-    except Exception:
-        img = Image.open(WORK / "bg_0.jpg").convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
+    else:
+        try:
+            if CF_ACCOUNT_ID and CF_API_TOKEN:
+                _cloudflare_generate_once(thumb_prompt, raw_bg)
+            elif HF_TOKEN:
+                _huggingface_generate_once(thumb_prompt, raw_bg)
+            else:
+                _pollinations_generate_once(thumb_prompt, raw_bg)
+            img = Image.open(raw_bg).convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
+        except Exception:
+            img = Image.open(WORK / "bg_0.jpg").convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
 
     grad = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(grad)
@@ -681,7 +686,11 @@ def main() -> None:
     plan = generate_plan(past)
     log(f"Title: {plan['title']} | Thumbnail Hook: {plan.get('thumbnail_text')}")
 
-    bgs = generate_all_backgrounds(plan["scenes"])
+    # Blender builds the sets itself, so skip unused 2D scene-image generation.
+    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+        bgs = []
+    else:
+        bgs = generate_all_backgrounds(plan["scenes"])
     audios = generate_voiceovers(plan["scenes"])
     build_full_video(bgs, audios, plan["scenes"])
     make_thumbnail(plan.get("thumbnail_text", plan["title"]), plan.get("thumbnail_scene", plan["title"]), THUMB_PATH)
