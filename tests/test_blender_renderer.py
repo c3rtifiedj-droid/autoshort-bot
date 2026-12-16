@@ -34,4 +34,19 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("label.parent=camera",source)
         self.assertIn("Camera-parented title card",source)
 
+
+    def test_walk_cycle_has_nonzero_alternating_motion(self):
+        source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
+        self.assertIn("math.sin(step*math.pi/2)",source)
+        self.assertIn("stride=.42 if pose==",source)
+        self.assertIn('keyframe_insert(data_path="location",index=0,frame=frame)',source)
+
+    def test_short_story_preview_is_four_scenes_and_preview_only(self):
+        source=(ROOT/"scripts/render_story_preview.py").read_text(encoding="utf-8")
+        self.assertIn("SCENES = [",source)
+        self.assertIn("NARRATION = [",source)
+        self.assertIn("build_full_video_3d(audios, SCENES, FINAL)",source)
+        self.assertIn("10.0 <= duration <= 15.0",source)
+        self.assertNotIn("upload_to_youtube",source)
+
 if __name__=="__main__": unittest.main()
