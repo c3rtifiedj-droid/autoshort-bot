@@ -21,4 +21,17 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertNotIn("bpy.data.images.load",source)
         self.assertNotIn("ShaderNodeTexImage",source)
 
+    def test_character_expression_and_motion_polish(self):
+        source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
+        self.assertIn("other_expression",source)
+        self.assertIn("eyebrow",source)
+        self.assertIn("Several alternating steps per shot",source)
+        self.assertIn("key.interpolation=\"BEZIER\"",source)
+
+    def test_caption_is_camera_parented(self):
+        source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
+        self.assertIn("panel.parent=camera",source)
+        self.assertIn("label.parent=camera",source)
+        self.assertIn("Camera-parented title card",source)
+
 if __name__=="__main__": unittest.main()
