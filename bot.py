@@ -98,10 +98,12 @@ Return ONLY valid JSON with this exact schema:
       "caption": "SHORT 4-6 WORD PUNCHY SUBTITLE",
       "bg_prompt": "Describe a fully modeled 3D environment and its physical props (e.g. neon diner interior with booths and counters, rainy city street with buildings, detailed school hallway with lockers). No flat illustration or image backdrop.",
       "pose": "walking | running | talking | shocked | punching | sitting | power_up",
+      "expression": "happy | angry | shocked | determined | scared | talking",
       "x_pos": "left | center | right",
       "camera": "wide | medium | closeup",
       "other_character": "none | friend | bully | boss",
       "other_pose": "idle | laughing | shocked | knocked_back | talking",
+      "other_expression": "happy | angry | shocked | determined | scared | talking",
       "fx": "none | rain | energy_aura | speed_lines | sparks"
     }}
   ]
