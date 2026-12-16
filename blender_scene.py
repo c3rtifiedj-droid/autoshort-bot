@@ -60,6 +60,18 @@ def make_environment(prompt):
             cube("Locker",(x,3.98,1.55),(1.65,.18,2.8),glass,.07)
             cube("Locker handle",(x+.55,3.84,1.55),(.07,.08,.35),trim,.02)
         for x in (-5,0,5): cube("Ceiling light",(x,0,5.8),(2.4,1,.08),trim)
+    elif any(k in p for k in ("bedroom","bed room","house","home","apartment")):
+        cube("Bedroom back wall",(0,4.2,3),(18,.35,6),wall)
+        cube("Bedroom window",(0,3.98,3.6),(4,.08,2.5),glass,.04)
+        cube("Window frame top",(0,3.9,4.9),(4.3,.16,.12),trim)
+        cube("Bed frame",(-3,.7,.48),(4.2,3,.55),wood,.12)
+        cube("Mattress",(-3,.45,.86),(4.05,2.85,.38),mat("Soft mattress",(.62,.68,.78)),.12)
+        cube("Pillow",(-4,.0,1.12),(1.15,.8,.22),mat("Pillow fabric",(.9,.9,.86)),.12)
+        cube("Bedside table",(1.2,.8,.75),(1.15,1,.95),wood,.08)
+        cube("Bedside lamp base",(1.2,.8,1.28),(.42,.42,.12),trim)
+        sphere("Bedside lamp shade",(1.2,.8,1.68),(.38,.38,.42),trim)
+        cube("Wardrobe",(5,3.1,1.7),(2.2,.75,3.4),wood,.08)
+        for x in (4.45,5.55): cube("Wardrobe handle",(x,2.68,1.7),(.06,.08,.38),trim,.02)
     elif any(k in p for k in ("park","forest","garden","field")):
         grass=mat("Grass",(0.055,.25,.12)); cube("Grass field",(0,2,-.02),(24,22,.18),grass)
         cube("Walking path",(0,-.5,.08),(4.2,18,.12),concrete)
@@ -75,7 +87,8 @@ def make_environment(prompt):
     for x in (-10,10): cube("Side boundary",(x,.5,.65),(.22,18,1.3),concrete)
     return trim
 
-def character(name,x,outfit_rgb,accent_rgb,pose,duration):
+def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
+    expression=str(expression or pose).lower()
     skin=mat(name+" skin",(.72,.49,.34)); clothes=mat(name+" outfit",outfit_rgb); accent=mat(name+" accent",accent_rgb,.12)
     dark=mat(name+" dark",(.025,.035,.055)); eyes=mat(name+" eyes",(.95,.98,1),emission=.08)
     root=bpy.data.objects.new(name+" root",None); bpy.context.collection.objects.link(root); root.location=(x,-.35,0)
@@ -86,7 +99,13 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration):
     attach(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
     attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),dark,.05))
     for ex in (-.18,.18): attach(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
-    mouth=attach(cube(name+" mouth",(x,-.39,2.25),(.17,.045,.055),dark,.015))
+    mouth_size=(.22,.05,.17) if expression in ("shocked","surprised","scared") else ((.24,.05,.045) if expression in ("happy","smiling") else (.17,.045,.055))
+    mouth=attach(cube(name+" mouth",(x,-.39,2.25),mouth_size,dark,.015))
+    brow_mat=mat(name+" eyebrows",(.12,.075,.055))
+    for ex in (-.18,.18):
+        brow=attach(cube(name+" eyebrow",(x+ex,-.405,2.66),(.23,.07,.055),brow_mat,.02))
+        if expression in ("angry","determined","focused"): brow.rotation_euler[1]=-.28 if ex<0 else .28
+        elif expression in ("shocked","surprised","scared"): brow.location.z+=.07
     arms=[]; legs=[]
     for side in (-1,1):
         arm=cube(name+" arm",(x+side*.63,-.02,1.52),(.29,.4,.88),clothes,.07); attach(arm); arms.append((arm,side))
@@ -94,18 +113,34 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration):
         leg=cube(name+" leg",(x+side*.24,0,.57),(.36,.42,.78),dark,.06); attach(leg); legs.append((leg,side))
         attach(cube(name+" shoe",(x+side*.24,-.14,.12),(.5,.6,.22),accent,.05))
     end=max(2,int(duration*24))
-    for obj,side in arms:
-        obj.rotation_mode="XYZ"; obj.rotation_euler[1]=side*(.95 if pose in ("shocked","power_up") else .12)
-        if pose=="punching" and side==1: obj.rotation_euler[1]=-1.25
-        obj.keyframe_insert(data_path="rotation_euler",frame=1); obj.rotation_euler[1]+=.3*side
-        obj.keyframe_insert(data_path="rotation_euler",frame=end)
-    for obj,side in legs:
-        obj.rotation_mode="XYZ"; obj.rotation_euler[1]=.5 if pose=="sitting" else 0
-        obj.keyframe_insert(data_path="rotation_euler",frame=1)
-        obj.rotation_euler[1]=.65*side if pose in ("walking","running") else (-.18*side if pose=="punching" else (.5 if pose=="sitting" else 0))
-        obj.keyframe_insert(data_path="rotation_euler",frame=max(2,end//2))
-        obj.rotation_euler[1]=-.65*side if pose in ("walking","running") else (.5 if pose=="sitting" else 0)
-        obj.keyframe_insert(data_path="rotation_euler",frame=end)
+    if pose in ("walking","running"):
+        # Several alternating steps per shot make locomotion visibly continuous.
+        cycles=3 if pose=="walking" else 5
+        for obj,side in arms:
+            obj.rotation_mode="XYZ"
+            for step in range(cycles*2+1):
+                frame=1+int((end-1)*step/(cycles*2))
+                obj.rotation_euler[1]=side*(.42*math.sin(step*math.pi))
+                obj.keyframe_insert(data_path="rotation_euler",frame=frame)
+        for obj,side in legs:
+            obj.rotation_mode="XYZ"
+            for step in range(cycles*2+1):
+                frame=1+int((end-1)*step/(cycles*2))
+                obj.rotation_euler[1]=side*(.58*math.sin(step*math.pi))
+                obj.keyframe_insert(data_path="rotation_euler",frame=frame)
+    else:
+        for obj,side in arms:
+            obj.rotation_mode="XYZ"; obj.rotation_euler[1]=side*(.95 if pose in ("shocked","power_up") else .12)
+            if pose=="punching" and side==1: obj.rotation_euler[1]=-1.25
+            obj.keyframe_insert(data_path="rotation_euler",frame=1); obj.rotation_euler[1]+=.3*side
+            obj.keyframe_insert(data_path="rotation_euler",frame=end)
+        for obj,side in legs:
+            obj.rotation_mode="XYZ"; obj.rotation_euler[1]=.5 if pose=="sitting" else 0
+            obj.keyframe_insert(data_path="rotation_euler",frame=1)
+            obj.rotation_euler[1]=-.18*side if pose=="punching" else (.5 if pose=="sitting" else 0)
+            obj.keyframe_insert(data_path="rotation_euler",frame=max(2,end//2))
+            obj.rotation_euler[1]=.5 if pose=="sitting" else 0
+            obj.keyframe_insert(data_path="rotation_euler",frame=end)
     if pose in ("walking","running"):
         for frame,z in ((1,0),(max(2,end//2),.10 if pose=="running" else .025),(end,0)):
             root.location.z=z; root.keyframe_insert(data_path="location",frame=frame)
@@ -123,21 +158,37 @@ def main():
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     make_environment(meta.get("bg_prompt","city street at night"))
     pose=str(meta.get("pose","talking")).lower(); x={"left":-2.4,"center":0.0,"right":2.4}.get(meta.get("x_pos"),0.0)
-    character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration)
+    character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose))
     other=meta.get("other_character","none")
     if other in ("friend","bully","boss"):
         outfit=(.08,.55,.45) if other=="friend" else ((.68,.10,.14) if other=="bully" else (.12,.14,.20))
-        character(other.title(),2.55 if x<.5 else -2.55,outfit,(.95,.72,.16),meta.get("other_pose","idle"),cfg.duration)
+        other_pose=meta.get("other_pose","idle")
+        character(other.title(),2.55 if x<.5 else -2.55,outfit,(.95,.72,.16),other_pose,cfg.duration,meta.get("other_expression",other_pose))
     world=bpy.data.worlds.new("Night sky"); world.use_nodes=True; world.node_tree.nodes["Background"].inputs["Color"].default_value=(.018,.03,.065,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.45; bpy.context.scene.world=world
     bpy.ops.object.light_add(type="AREA",location=(-4,-5,8)); key=bpy.context.object; key.data.energy=1650; key.data.shape="DISK"; key.data.size=7; look_at(key,(0,0,1.5))
     bpy.ops.object.light_add(type="AREA",location=(4,1,5)); rim=bpy.context.object; rim.data.energy=1100; rim.data.color=(.18,.42,1); rim.data.size=5; look_at(rim,(0,0,1.5))
     bpy.ops.object.camera_add(location=(0,-15.5,5)); camera=bpy.context.object; camera.data.lens={"closeup":58,"medium":48}.get(meta.get("camera"),42); look_at(camera,(0,.7,1.55)); bpy.context.scene.camera=camera
-    end=max(2,int(cfg.duration*24)); camera.keyframe_insert(data_path="location",frame=1); camera.location.x+=.5; camera.keyframe_insert(data_path="location",frame=end)
+    end=max(2,int(cfg.duration*24))
+    camera.keyframe_insert(data_path="location",frame=1)
+    camera.keyframe_insert(data_path="data.lens",frame=1)
+    camera.location.x+=.55 if meta.get("camera","wide")=="wide" else .22
+    camera.location.y+=.65
+    camera.data.lens+=5 if meta.get("camera","wide")=="closeup" else 2
+    camera.keyframe_insert(data_path="location",frame=end)
+    camera.keyframe_insert(data_path="data.lens",frame=end)
     caption=str(meta.get("caption","")).strip()[:48]
     if caption:
-        textmat=mat("3D caption",(1,.76,.08),emission=1); bpy.ops.object.text_add(location=(0,-1.1,.28),rotation=(math.radians(90),0,0))
-        label=bpy.context.object; label.name="3D scene caption"; label.data.body=caption.upper(); label.data.align_x="CENTER"; label.data.size=.36; label.data.extrude=.012; label.data.materials.append(textmat)
+        # Camera-parented title card stays in the lower safe area instead of crossing the characters.
+        panelmat=mat("Caption panel",(.012,.018,.03),roughness=.9)
+        panel=cube("Caption backing",(0,0,0),(8.0,.66,.06),panelmat,.08)
+        panel.parent=camera; panel.location=(0,-2.35,-8.2); panel.rotation_euler=(0,0,0)
+        textmat=mat("3D caption",(1,.78,.12),emission=1)
+        bpy.ops.object.text_add()
+        label=bpy.context.object; label.name="3D scene caption"; label.data.body=caption.upper()
+        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.28
+        label.data.extrude=.006; label.data.materials.append(textmat)
+        label.parent=camera; label.location=(0,-2.35,-8.12); label.rotation_euler=(0,0,0)
     if meta.get("fx") in ("energy_aura","sparks"):
         glow=mat("Power effect",(.12,.55,1),emission=3)
         for i in range(12):
@@ -145,7 +196,13 @@ def main():
             orb.keyframe_insert(data_path="location",frame=1); orb.location.z+=.35; orb.keyframe_insert(data_path="location",frame=end)
     s=bpy.context.scene; s.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version>=(4,2,0) else "BLENDER_EEVEE"
     s.render.resolution_x=1280; s.render.resolution_y=720; s.render.resolution_percentage=100; s.render.fps=24
-    s.frame_start=1; s.frame_end=max(48,end); s.render.image_settings.file_format="FFMPEG"; s.render.ffmpeg.format="MPEG4"
+    s.frame_start=1; s.frame_end=max(48,end)
+    # Smooth motion between authored keys; no abrupt linear camera or limb snaps.
+    for obj in bpy.data.objects:
+        if obj.animation_data and obj.animation_data.action:
+            for curve in obj.animation_data.action.fcurves:
+                for key in curve.keyframe_points: key.interpolation="BEZIER"
+    s.render.image_settings.file_format="FFMPEG"; s.render.ffmpeg.format="MPEG4"
     s.render.ffmpeg.codec="H264"; s.render.ffmpeg.constant_rate_factor="MEDIUM"; s.render.filepath=os.path.abspath(cfg.output)
     s.render.use_file_extension=True; s.view_settings.view_transform="Standard"; s.render.film_transparent=False
     s.render.threads_mode="FIXED"; s.render.threads=max(1,min(8,os.cpu_count() or 2)); bpy.ops.render.render(animation=True)
