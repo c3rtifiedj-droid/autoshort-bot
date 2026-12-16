@@ -38,6 +38,7 @@ class BlenderRendererTests(unittest.TestCase):
     def test_walk_cycle_has_nonzero_alternating_motion(self):
         source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
         self.assertIn("math.sin(step*math.pi/2)",source)
+        self.assertIn("piano_black=mat",source)
         self.assertIn("stride=.42 if pose==",source)
         self.assertIn('keyframe_insert(data_path="location",index=0,frame=frame)',source)
 
