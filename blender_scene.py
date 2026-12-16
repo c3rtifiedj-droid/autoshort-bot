@@ -171,12 +171,12 @@ def main():
     bpy.ops.object.camera_add(location=(0,-15.5,5)); camera=bpy.context.object; camera.data.lens={"closeup":58,"medium":48}.get(meta.get("camera"),42); look_at(camera,(0,.7,1.55)); bpy.context.scene.camera=camera
     end=max(2,int(cfg.duration*24))
     camera.keyframe_insert(data_path="location",frame=1)
-    camera.keyframe_insert(data_path="data.lens",frame=1)
+    camera.data.keyframe_insert(data_path="lens",frame=1)
     camera.location.x+=.55 if meta.get("camera","wide")=="wide" else .22
     camera.location.y+=.65
     camera.data.lens+=5 if meta.get("camera","wide")=="closeup" else 2
     camera.keyframe_insert(data_path="location",frame=end)
-    camera.keyframe_insert(data_path="data.lens",frame=end)
+    camera.data.keyframe_insert(data_path="lens",frame=end)
     caption=str(meta.get("caption","")).strip()[:48]
     if caption:
         # Camera-parented title card stays in the lower safe area instead of crossing the characters.
