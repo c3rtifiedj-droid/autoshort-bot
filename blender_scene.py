@@ -217,13 +217,13 @@ def main():
         # Camera-parented title card stays in the lower safe area instead of crossing the characters.
         panelmat=mat("Caption panel",(.012,.018,.03),roughness=.9)
         panel=cube("Caption backing",(0,0,0),(6.6,.66,.06),panelmat,.08)
-        panel.parent=camera; panel.location=(0,-1.48,-8.2); panel.rotation_euler=(0,0,0)
+        panel.parent=camera; panel.location=(0,-0.98,-8.2); panel.rotation_euler=(0,0,0)
         textmat=mat("3D caption",(1,.78,.12),emission=1)
         bpy.ops.object.text_add()
         label=bpy.context.object; label.name="3D scene caption"; label.data.body=caption.upper()
-        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.23
+        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.20
         label.data.extrude=.006; label.data.materials.append(textmat)
-        label.parent=camera; label.location=(0,-1.48,-8.12); label.rotation_euler=(0,0,0)
+        label.parent=camera; label.location=(0,-0.98,-8.12); label.rotation_euler=(0,0,0)
     if meta.get("fx") in ("energy_aura","sparks"):
         glow=mat("Power effect",(.12,.55,1),emission=3)
         for i in range(12):
