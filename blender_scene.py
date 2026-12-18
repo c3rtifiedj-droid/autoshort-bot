@@ -117,11 +117,11 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
     """Build a distinct block avatar with shoulder/hip pivots and readable actions."""
     identity=str(name).lower()
     expression=str(expression or pose).lower()
-    skin_rgb={"hero":(.68,.43,.29),"friend":(.88,.66,.48),"bully":(.48,.29,.20),"boss":(.72,.57,.43)}.get(identity,(.72,.49,.34))
-    hair_rgb={"hero":(.035,.025,.02),"friend":(.24,.10,.035),"bully":(.88,.63,.18),"boss":(.28,.30,.34)}.get(identity,(.08,.06,.05))
+    skin_rgb={"hero":(.68,.43,.29),"friend":(.88,.66,.48),"bully":(.48,.29,.20),"boss":(.72,.57,.43),"robot":(.22,.30,.38)}.get(identity,(.72,.49,.34))
+    hair_rgb={"hero":(.035,.025,.02),"friend":(.24,.10,.035),"bully":(.88,.63,.18),"boss":(.28,.30,.34),"robot":(.08,.12,.16)}.get(identity,(.08,.06,.05))
     skin=mat(name+" skin",skin_rgb); clothes=mat(name+" outfit",outfit_rgb)
     accent=mat(name+" accent",accent_rgb,.12); hair=mat(name+" hair",hair_rgb)
-    dark=mat(name+" dark",(.025,.035,.055)); eyes=mat(name+" eyes",(.95,.98,1),emission=.08)
+    dark=mat(name+" dark",(.025,.035,.055)); eyes=mat(name+" eyes",(.18,.92,1),emission=1.4) if identity=="robot" else mat(name+" eyes",(.95,.98,1),emission=.08)
     root=bpy.data.objects.new(name+" root",None); bpy.context.collection.objects.link(root)
     root.location=(x,-.35,0)
     root.rotation_euler.z={"camera":0.0,"left":-math.pi/2,"right":math.pi/2,"away":math.pi,"three_quarter":math.pi/4}.get(str(facing).lower(),0.0)
@@ -147,7 +147,16 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
     attach(cube(name+" torso",(x,0,1.48),(.92,.52,1),clothes,.09))
     attach(cube(name+" belt",(x,-.28,1.08),(.78,.06,.12),accent,.025))
     attach_head(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
-    if identity=="bully":
+    if identity=="robot":
+        # Mechanical silhouette: no hair or human skin, with a lit face and chest.
+        attach_head(cube(name+" robot forehead plate",(x,-.405,2.68),(.62,.055,.12),accent,.025))
+        for dx in (-.48,.48):
+            attach_head(cube(name+" robot ear bolt",(x+dx,-.02,2.43),(.16,.22,.20),accent,.035))
+        attach_head(cube(name+" robot antenna",(x,-.02,3.02),(.075,.075,.30),accent,.02))
+        attach_head(sphere(name+" robot antenna light",(x,-.02,3.19),(.12,.12,.12),eyes))
+        attach(cube(name+" robot chest screen",(x,-.285,1.62),(.48,.055,.38),dark,.04))
+        attach(cube(name+" robot chest light",(x,-.325,1.66),(.24,.025,.09),eyes,.015))
+    elif identity=="bully":
         attach_head(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),hair,.04))
         for dx in (-.30,0,.30):
             attach_head(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),hair,.025))
@@ -310,7 +319,7 @@ def main():
     other=meta.get("other_character","none")
     hero_facing=meta.get("facing","three_quarter")
     # Two-shot blocking brings both avatars into the portrait camera's narrower field of view.
-    if other in ("friend","bully","boss"):
+    if other in ("friend","bully","boss","robot"):
         x=-1.35 if x<.5 else 1.35
     other_x=1.35 if x<.5 else -1.35
     if other in ("friend","bully","boss") and "facing" not in meta:
@@ -327,7 +336,7 @@ def main():
     bpy.ops.object.light_add(type="AREA",location=(-4,-5,8)); key=bpy.context.object; key.data.energy=1650; key.data.shape="DISK"; key.data.size=7; look_at(key,(0,0,1.5))
     bpy.ops.object.light_add(type="AREA",location=(4,1,5)); rim=bpy.context.object; rim.data.energy=1100; rim.data.color=(.18,.42,1); rim.data.size=5; look_at(rim,(0,0,1.5))
     camera_angle=str(meta.get("camera_angle","three_quarter")).lower()
-    two_shot=other in ("friend","bully","boss")
+    two_shot=other in ("friend","bully","boss","robot")
     shot=str(meta.get("camera","medium")).lower()
     # Portrait framing is composed intentionally, not a landscape crop.
     # Wider two-shots keep both avatars in frame; close-ups favor the active speaker.
