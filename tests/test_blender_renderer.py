@@ -35,7 +35,7 @@ class BlenderRendererTests(unittest.TestCase):
         source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
         self.assertIn("other_expression",source)
         self.assertIn("eyebrow",source)
-        self.assertIn("Several alternating steps per shot",source)
+        self.assertIn("cycles=3 if pose==\"walking\" else 5",source)
         self.assertIn("key.interpolation=\"BEZIER\"",source)
         self.assertIn("shoulder pivot",source)
         self.assertIn("hip pivot",source)
