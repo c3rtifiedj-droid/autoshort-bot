@@ -15,7 +15,7 @@ jobs:
   diagnose-local-gpu:
     # This job intentionally targets only the owner's trusted Windows GPU runner.
     # It never falls back to paid hosted compute.
-    runs-on: [self-hosted, Windows, X64, gpu]
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 5
     steps:
       - name: Check out trusted project code
