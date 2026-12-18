@@ -24,6 +24,7 @@ SCENES = [
         "other_character": "friend", "other_pose": "idle",
         "other_expression": "curious", "camera": "wide",
         "caption": "MAYA FOUND A GLOWING KEY",
+        "prop": "glowing_key",
     },
     {
         "bg_prompt": "school hallway with blue lockers",
