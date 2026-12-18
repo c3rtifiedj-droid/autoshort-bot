@@ -102,7 +102,7 @@ Story & pacing rules:
 8. Give every scene a clear action that changes the situation; avoid static talking poses and generic filler.
 9. Vary camera angle, shot size, and camera movement: push-ins for reveals, tracking for movement, over-shoulder for dialogue, and close-ups for reactions. Characters should look at who/what they interact with, not the camera by default.
 10. Give the hero, friend, and rival distinct clothing, hair, colors, and accessories; maintain continuity.
-11. Use specific physical actions (grab, turn, duck, point, sprint, open, stumble) and meaningful reactions.
+11. Use specific physical actions (grab, turn, duck, point, sprint, open, stumble, wave, reach) and meaningful reactions. Choose a matching animated gesture for dialogue and reactions.
 12. Include short quoted character dialogue naturally inside narration; do not make every line sound like a narrator explaining events.
 
 Return ONLY valid JSON with this exact schema:
@@ -117,7 +117,7 @@ Return ONLY valid JSON with this exact schema:
       "narration": "12-18 word spoken line for this 3-4 second shot.",
       "caption": "SHORT 4-6 WORD PUNCHY SUBTITLE",
       "bg_prompt": "Describe a fully modeled 3D environment and its physical props (e.g. neon diner interior with booths and counters, rainy city street with buildings, detailed school hallway with lockers). No flat illustration or image backdrop.",
-      "pose": "walking | running | talking | shocked | punching | sitting | power_up",
+      "pose": "walking | running | talking | shocked | punching | sitting | power_up | pointing | reaching | waving",
       "expression": "happy | angry | shocked | determined | scared | talking",
       "x_pos": "left | center | right",
       "facing": "camera | left | right | away | three_quarter",
@@ -125,7 +125,7 @@ Return ONLY valid JSON with this exact schema:
       "camera": "wide | medium | closeup",
       "camera_move": "push_in | pull_back | track | orbit",
       "other_character": "none | friend | bully | boss",
-      "other_pose": "idle | laughing | walking | running | shocked | knocked_back | talking",
+      "other_pose": "idle | laughing | walking | running | shocked | knocked_back | talking | pointing | waving",
       "other_expression": "happy | angry | shocked | determined | scared | talking",
       "fx": "none | rain | energy_aura | speed_lines | sparks"
     }}
