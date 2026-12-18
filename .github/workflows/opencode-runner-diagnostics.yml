@@ -16,6 +16,8 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 5
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
       - name: Check OpenCode, skills, Node.js, and FFmpeg
         shell: powershell
         run: |
@@ -39,7 +41,7 @@ jobs:
             (Join-Path $env:GITHUB_WORKSPACE ".claude/skills")
           )
 
-          foreach ($skill in @("stick-figure", "make-town-video")) {
+          foreach ($skill in @("stick-figure", "roblox-in-this-town")) {
             $found = $false
             foreach ($root in $roots) {
               $candidate = Join-Path (Join-Path $root $skill) "SKILL.md"
