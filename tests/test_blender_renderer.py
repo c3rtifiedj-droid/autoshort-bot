@@ -21,6 +21,8 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertNotIn('os.getenv("RENDER_ENGINE", "2d")',bot_source)
         self.assertIn('os.getenv("RENDER_ENGINE", "blender3d")',bot_source)
         self.assertIn("RENDER_ENGINE: blender3d",workflow)
+        self.assertIn('os.getenv("TTS_VOICE", "en-US-ChristopherNeural")',bot_source)
+        self.assertNotIn("scenes.append(scenes[-1].copy())",bot_source)
         self.assertIn("apt-get install -y blender",workflow)
 
     def test_environment_is_procedural_3d(self):
@@ -35,6 +37,10 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("eyebrow",source)
         self.assertIn("Several alternating steps per shot",source)
         self.assertIn("key.interpolation=\"BEZIER\"",source)
+        self.assertIn("shoulder pivot",source)
+        self.assertIn("hip pivot",source)
+        self.assertIn("obj.rotation_euler[0]=side*(.48*phase)",source)
+        self.assertIn('camera_angle=str(meta.get("camera_angle","three_quarter")).lower()',source)
 
     def test_caption_is_camera_parented(self):
         source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
@@ -57,6 +63,12 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("build_full_video_3d(audios, SCENES, FINAL)",source)
         self.assertIn("10.0 <= duration <= 15.0",source)
         self.assertNotIn("upload_to_youtube",source)
+    def test_manual_clipper_workflow_runs_clipper_and_defaults_to_no_upload(self):
+        workflow=(ROOT/".github/workflows/clip_video.yml").read_text(encoding="utf-8")
+        clipper=(ROOT/"clipper_bot.py").read_text(encoding="utf-8")
+        self.assertIn("run: python clipper_bot.py",workflow)
+        self.assertIn("default: false",workflow)
+        self.assertIn('os.getenv("SKIP_UPLOAD", "1")',clipper)
 
 
     def test_story_caption_and_robot_are_visible_in_scene_source(self):
