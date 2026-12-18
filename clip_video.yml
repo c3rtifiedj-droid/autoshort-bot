@@ -40,7 +40,7 @@ jobs:
           VIDEO_SOURCE: ${{ inputs.video_url }}
           NUM_CLIPS: ${{ inputs.num_clips }}
           SKIP_UPLOAD: ${{ inputs.upload_shorts && '0' || '1' }}
-          POSTING_PAUSED: ${{ vars.POSTING_PAUSED }}
+          POSTING_PAUSED: ${{ vars.POSTING_PAUSED || 'true' }}
         run: python clipper_bot.py
       - name: Save extracted clips
         if: always()
