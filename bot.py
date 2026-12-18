@@ -27,7 +27,7 @@ from PIL import Image, ImageDraw, ImageFont
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = os.getenv("TTS_VOICE", "en-US-ChristopherNeural")
 
-WIDTH, HEIGHT, FPS = 1280, 720, 24
+WIDTH, HEIGHT, FPS = 1080, 1920, 24
 NUM_SCENES = 48
 
 CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "").strip()
@@ -43,7 +43,7 @@ THUMB_PATH = WORK / "thumbnail.jpg"
 IMAGE_STYLE = (
     "stylized 3D block-world game environment, chunky modeled props, tactile materials, cinematic game lighting, "
     "modern indie YouTube storytime animation style, dramatic moody lighting, empty floor and stage space in the foreground, "
-    "no people, no characters, no text, no watermark, 16:9 widescreen"
+    "no people, no characters, no text, no watermark, 9:16 vertical composition"
 )
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
@@ -100,7 +100,7 @@ Story & pacing rules:
 6. Mix punchy narration with short, character-specific dialogue and occasional humor.
 7. Break the story into EXACTLY {NUM_SCENES} distinct fast-paced shots (12-18 words per shot). Never repeat or pad a scene.
 8. Give every scene a clear action that changes the situation; avoid static talking poses and generic filler.
-9. Vary camera angle and character facing: characters should look at who/what they interact with, not the camera by default.
+9. Vary camera angle, shot size, and camera movement: push-ins for reveals, tracking for movement, over-shoulder for dialogue, and close-ups for reactions. Characters should look at who/what they interact with, not the camera by default.
 10. Give the hero, friend, and rival distinct clothing, hair, colors, and accessories; maintain continuity.
 11. Use specific physical actions (grab, turn, duck, point, sprint, open, stumble) and meaningful reactions.
 12. Include short quoted character dialogue naturally inside narration; do not make every line sound like a narrator explaining events.
@@ -123,6 +123,7 @@ Return ONLY valid JSON with this exact schema:
       "facing": "camera | left | right | away | three_quarter",
       "camera_angle": "front | three_quarter | side | over_shoulder",
       "camera": "wide | medium | closeup",
+      "camera_move": "push_in | pull_back | track | orbit",
       "other_character": "none | friend | bully | boss",
       "other_pose": "idle | laughing | walking | running | shocked | knocked_back | talking",
       "other_expression": "happy | angry | shocked | determined | scared | talking",
