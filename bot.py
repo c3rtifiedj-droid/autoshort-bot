@@ -124,7 +124,7 @@ Return ONLY valid JSON with this exact schema:
       "camera_angle": "front | three_quarter | side | over_shoulder",
       "camera": "wide | medium | closeup",
       "camera_move": "push_in | pull_back | track | orbit",
-      "other_character": "none | friend | bully | boss",
+      "other_character": "none | friend | bully | boss | robot",
       "other_pose": "idle | laughing | walking | running | shocked | knocked_back | talking | pointing | waving",
       "other_expression": "happy | angry | shocked | determined | scared | talking",
       "fx": "none | rain | energy_aura | speed_lines | sparks"
