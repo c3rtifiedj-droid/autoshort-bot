@@ -1,6 +1,9 @@
 name: Publishing Guard Tests
 
 on:
+  push:
+    branches:
+      - feature/roblox-shorts-cinematic-prototype
   pull_request:
     paths:
       - "publish_guard.py"
