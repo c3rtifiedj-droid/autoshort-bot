@@ -90,3 +90,11 @@ No model is considered production-ready just because its package installs or its
 The canonical fixed master prompt currently contains roughly 599 whitespace-separated words before any story-specific fields are appended. The official CogVideoX-2B model card lists a 226-token prompt limit. The exact token count must be measured with the model's own tokenizer, but the fixed prefix alone is clearly at high risk of exceeding that limit; if the model truncates input, later story actions and continuity instructions may be lost. This conflicts with the requirement to pass the complete, unchanged master prompt to every backend.
 
 Do not silently truncate, summarize, or rewrite the canonical master prompt for CogVideoX. Before implementing or running inference, add a tokenizer-based preflight that measures the complete prompt and fails closed when it exceeds the supported limit. If it does, keep CogVideoX blocked unless a documented, tested approach can preserve the exact shared prompt and all story-specific instructions without truncation. Do not change the master prompt just to make this model fit.
+
+
+### Tokenizer preflight implementation
+
+- `scripts/cogvideox_prompt_preflight.py` now measures a prompt with a caller-supplied tokenizer, with special tokens enabled and truncation explicitly disabled.
+- The default CogVideoX-2B limit is 226 tokens. Prompts over the limit raise an error before inference; the helper never clips or rewrites text.
+- The helper does not install packages, download tokenizer/model files, or activate a backend. A future adapter must load the exact tokenizer for the selected model revision and run this check on the complete composed prompt before any GPU work.
+- Unit tests use a fake tokenizer to verify the boundary and fail-closed behavior. They validate the guard logic, not the actual CogVideoX tokenizer count. The exact canonical prompt token count remains unmeasured until the official tokenizer is available locally.
