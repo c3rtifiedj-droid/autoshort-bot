@@ -11,13 +11,13 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js is m
 if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw "FFmpeg is missing. Run scripts\install-video-prerequisites.ps1, then open a new PowerShell window." }
 $pythonCommand = Get-Command py -ErrorAction SilentlyContinue
 if ($pythonCommand) {
-    & py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3,9) else 1)"
-    if ($LASTEXITCODE -ne 0) { throw "Python 3.9 or newer is required." }
+    & py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)"
+    if ($LASTEXITCODE -ne 0) { throw "Python 3.10 or newer is required." }
     $python = "py"; $pythonArgs = @("-3")
 } else {
-    if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "Python 3.9+ is required." }
-    & python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,9) else 1)"
-    if ($LASTEXITCODE -ne 0) { throw "Python 3.9 or newer is required." }
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "Python 3.10+ is required." }
+    & python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)"
+    if ($LASTEXITCODE -ne 0) { throw "Python 3.10 or newer is required." }
     $python = "python"; $pythonArgs = @()
 }
 Write-Host "Installing Node packages..."
