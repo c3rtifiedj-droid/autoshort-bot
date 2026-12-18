@@ -28,7 +28,14 @@ jobs:
           # machine and runner-account PATH values before checking installed tools.
           $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
           $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-          $env:Path = (@($machinePath, $userPath, $env:Path) | Where-Object { $_ }) -join ";"
+          $likelyBins = @(
+            (Join-Path $env:APPDATA "npm"),
+            (Join-Path $env:USERPROFILE ".opencode/bin"),
+            (Join-Path $env:USERPROFILE ".local/bin"),
+            (Join-Path $env:USERPROFILE "scoop/shims"),
+            (Join-Path $env:LOCALAPPDATA "Microsoft/WinGet/Links")
+          ) | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+          $env:Path = (@($likelyBins) + @($machinePath, $userPath, $env:Path) | Where-Object { $_ }) -join ";"
 
           $opencode = Get-Command opencode -ErrorAction SilentlyContinue
           if ($opencode) {
