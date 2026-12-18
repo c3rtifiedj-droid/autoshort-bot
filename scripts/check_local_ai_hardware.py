@@ -23,6 +23,21 @@ def command_output(args: list[str]) -> tuple[int, str]:
         return 1, str(exc)
 
 
+
+
+def classify_hardware_headroom(
+    available_ram_gb: object,
+    free_disk_gb: object,
+    nvidia_smi_available: bool,
+) -> str:
+    """Classify read-only diagnostic headroom; never authorizes model setup."""
+    if not isinstance(available_ram_gb, (int, float)) or not isinstance(free_disk_gb, (int, float)):
+        return "INCOMPLETE_DIAGNOSTIC"
+    if available_ram_gb >= 8 and free_disk_gb >= 40 and nvidia_smi_available:
+        return "READ_ONLY_DIAGNOSTIC_READY"
+    return "HOLD_FOR_MORE_HEADROOM"
+
+
 def main() -> int:
     report: dict[str, object] = {
         "platform": platform.platform(),
@@ -87,17 +102,12 @@ def main() -> int:
     except OSError as exc:
         report["disk_error"] = str(exc)
 
-    # Conservative project gate for read-only hardware diagnostics only.
-    # Passing this does not approve any model, install, or generation.
-    available_ram = report.get("available_ram_gb")
-    free_disk = report.get("free_disk_gb")
-    if isinstance(available_ram, (int, float)) and isinstance(free_disk, (int, float)):
-        if available_ram >= 8 and free_disk >= 40 and report["nvidia_smi_available"]:
-            report["hardware_headroom"] = "READ_ONLY_DIAGNOSTIC_READY"
-        else:
-            report["hardware_headroom"] = "HOLD_FOR_MORE_HEADROOM"
-    else:
-        report["hardware_headroom"] = "INCOMPLETE_DIAGNOSTIC"
+    # This is a conservative headroom report, not model approval.
+    report["hardware_headroom"] = classify_hardware_headroom(
+        report.get("available_ram_gb"),
+        report.get("free_disk_gb"),
+        bool(report["nvidia_smi_available"]),
+    )
 
     print(json.dumps(report, indent=2))
     if not report["nvidia_smi_available"]:
