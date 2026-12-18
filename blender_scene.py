@@ -114,65 +114,83 @@ def make_environment(prompt):
     return trim
 
 def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing="camera"):
+    """Build a distinct block avatar with shoulder/hip pivots and readable actions."""
+    identity=str(name).lower()
     expression=str(expression or pose).lower()
-    skin=mat(name+" skin",(.72,.49,.34)); clothes=mat(name+" outfit",outfit_rgb); accent=mat(name+" accent",accent_rgb,.12)
+    skin_rgb={"hero":(.68,.43,.29),"friend":(.88,.66,.48),"bully":(.48,.29,.20),"boss":(.72,.57,.43)}.get(identity,(.72,.49,.34))
+    hair_rgb={"hero":(.035,.025,.02),"friend":(.24,.10,.035),"bully":(.88,.63,.18),"boss":(.28,.30,.34)}.get(identity,(.08,.06,.05))
+    skin=mat(name+" skin",skin_rgb); clothes=mat(name+" outfit",outfit_rgb)
+    accent=mat(name+" accent",accent_rgb,.12); hair=mat(name+" hair",hair_rgb)
     dark=mat(name+" dark",(.025,.035,.055)); eyes=mat(name+" eyes",(.95,.98,1),emission=.08)
-    root=bpy.data.objects.new(name+" root",None); bpy.context.collection.objects.link(root); root.location=(x,-.35,0)
-    def attach(o):
-        o.parent=root; o.matrix_parent_inverse=root.matrix_world.inverted(); return o
+    root=bpy.data.objects.new(name+" root",None); bpy.context.collection.objects.link(root)
+    root.location=(x,-.35,0)
+    root.rotation_euler.z={"camera":0.0,"left":-math.pi/2,"right":math.pi/2,"away":math.pi,"three_quarter":math.pi/4}.get(str(facing).lower(),0.0)
+
+    def attach(obj):
+        obj.parent=root
+        obj.matrix_parent_inverse=root.matrix_world.inverted()
+        return obj
+
+    def pivot(label,location):
+        obj=bpy.data.objects.new(name+" "+label,None)
+        bpy.context.collection.objects.link(obj)
+        obj.location=location
+        attach(obj)
+        return obj
+
     attach(cube(name+" torso",(x,0,1.48),(.92,.52,1),clothes,.09))
     attach(cube(name+" belt",(x,-.28,1.08),(.78,.06,.12),accent,.025))
     attach(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
-    if identity == "bully":
-        attach(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),dark,.04))
+    if identity=="bully":
+        attach(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),hair,.04))
         for dx in (-.30,0,.30):
-            attach(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),dark,.025))
-    elif identity == "friend":
-        attach(cube(name+" swept hair",(x,-.02,2.84),(.92,.70,.25),dark,.09))
-        attach(cube(name+" side fringe",(x-.30,-.39,2.70),(.28,.12,.35),dark,.04))
-    elif identity == "boss":
-        attach(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),dark,.035))
+            attach(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),hair,.025))
+    elif identity=="friend":
+        attach(cube(name+" swept hair",(x,-.02,2.84),(.92,.70,.25),hair,.09))
+        attach(cube(name+" side fringe",(x-.30,-.39,2.70),(.28,.12,.35),hair,.04))
+        attach(cube(name+" backpack",(x,.30,1.55),(.70,.25,.78),mat(name+" backpack",(.16,.12,.09)),.07))
+    elif identity=="boss":
+        attach(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),hair,.035))
         attach(cube(name+" glasses",(x,-.425,2.48),(.62,.055,.10),accent,.025))
     else:
-        attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),dark,.05))
-    if identity == "friend":
-        backpack=mat(name+" backpack",(.16,.12,.09))
-        attach(cube(name+" backpack",(x,.30,1.55),(.70,.25,.78),backpack,.07))
-    if identity == "hero":
+        attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),hair,.05))
         attach(cube(name+" jacket stripe",(x,-.285,1.55),(.12,.035,.58),accent,.015))
-    for ex in (-.18,.18): attach(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
+
+    for ex in (-.18,.18):
+        attach(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
     mouth_size=(.22,.05,.17) if expression in ("shocked","surprised","scared") else ((.24,.05,.045) if expression in ("happy","smiling") else (.17,.045,.055))
     mouth=attach(cube(name+" mouth",(x,-.39,2.25),mouth_size,dark,.015))
     brow_mat=mat(name+" eyebrows",(.12,.075,.055))
     for ex in (-.18,.18):
         brow=attach(cube(name+" eyebrow",(x+ex,-.405,2.66),(.23,.07,.055),brow_mat,.02))
-        if expression in ("angry","determined","focused"): brow.rotation_euler[1]=-.28 if ex<0 else .28
-        elif expression in ("shocked","surprised","scared"): brow.location.z+=.07
+        if expression in ("angry","determined","focused"):
+            brow.rotation_euler[1]=-.28 if ex<0 else .28
+        elif expression in ("shocked","surprised","scared"):
+            brow.location.z+=.07
+
     arms=[]; legs=[]
     for side in (-1,1):
-        shoulder=bpy.data.objects.new(name+" shoulder pivot",None); bpy.context.collection.objects.link(shoulder)
-        shoulder.location=(x+side*.48,-.02,1.92); attach(shoulder)
+        shoulder=pivot("shoulder pivot",(x+side*.48,-.02,1.92))
         arm=cube(name+" arm",(x+side*.63,-.02,1.52),(.29,.4,.88),clothes,.07)
         arm.parent=shoulder; arm.matrix_parent_inverse=shoulder.matrix_world.inverted()
         hand=cube(name+" hand",(x+side*.64,-.06,1.02),(.28,.34,.25),skin,.06)
         hand.parent=shoulder; hand.matrix_parent_inverse=shoulder.matrix_world.inverted()
         arms.append((shoulder,side))
-        hip=bpy.data.objects.new(name+" hip pivot",None); bpy.context.collection.objects.link(hip)
-        hip.location=(x+side*.24,0,.96); attach(hip)
+
+        hip=pivot("hip pivot",(x+side*.24,0,.96))
         leg=cube(name+" leg",(x+side*.24,0,.57),(.36,.42,.78),dark,.06)
         leg.parent=hip; leg.matrix_parent_inverse=hip.matrix_world.inverted()
         shoe=cube(name+" shoe",(x+side*.24,-.14,.12),(.5,.6,.22),accent,.05)
         shoe.parent=hip; shoe.matrix_parent_inverse=hip.matrix_world.inverted()
         legs.append((hip,side))
+
     end=max(2,int(duration*24))
     if pose in ("walking","running"):
-        # Several alternating steps per shot make locomotion visibly continuous.
         cycles=3 if pose=="walking" else 5
         for obj,side in arms:
             obj.rotation_mode="XYZ"
             for step in range(cycles*2+1):
                 frame=1+int((end-1)*step/(cycles*2))
-                # Quarter-cycle samples create alternating forward/back swings.
                 phase=math.sin(step*math.pi/2)
                 obj.rotation_euler[0]=side*(.48*phase)
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
@@ -183,35 +201,47 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
                 phase=math.sin(step*math.pi/2)
                 obj.rotation_euler[0]=-side*(.62*phase)
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
-        # A small forward drift makes walking/running readable in a medium shot.
         stride=.42 if pose=="walking" else .78
         for step in range(cycles*2+1):
             frame=1+int((end-1)*step/(cycles*2))
             root.location.x=x+stride*step/(cycles*2)
             root.keyframe_insert(data_path="location",index=0,frame=frame)
+        for frame,z in ((1,0),(max(2,end//2),.10 if pose=="running" else .025),(end,0)):
+            root.location.z=z
+            root.keyframe_insert(data_path="location",index=2,frame=frame)
     else:
         for obj,side in arms:
-            obj.rotation_mode="XYZ"; obj.rotation_euler[0]=side*(.95 if pose in ("shocked","power_up") else .12)
-            if pose=="punching" and side==1: obj.rotation_euler[0]=-1.25
-            obj.keyframe_insert(data_path="rotation_euler",frame=1); obj.rotation_euler[0]+=.3*side
+            obj.rotation_mode="XYZ"
+            obj.rotation_euler[0]=side*(.95 if pose in ("shocked","power_up") else .12)
+            if pose=="punching" and side==1:
+                obj.rotation_euler[0]=-1.25
+            obj.keyframe_insert(data_path="rotation_euler",frame=1)
+            obj.rotation_euler[0]+=.3*side
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
         for obj,side in legs:
-            obj.rotation_mode="XYZ"; obj.rotation_euler[0]=.5 if pose=="sitting" else 0
+            obj.rotation_mode="XYZ"
+            obj.rotation_euler[0]=.5 if pose=="sitting" else 0
             obj.keyframe_insert(data_path="rotation_euler",frame=1)
             obj.rotation_euler[0]=-.18*side if pose=="punching" else (.5 if pose=="sitting" else 0)
             obj.keyframe_insert(data_path="rotation_euler",frame=max(2,end//2))
-            obj.rotation_euler[1]=.5 if pose=="sitting" else 0
+            obj.rotation_euler[0]=.5 if pose=="sitting" else 0
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
-    if pose in ("walking","running"):
-        for frame,z in ((1,0),(max(2,end//2),.10 if pose=="running" else .025),(end,0)):
-            root.location.z=z; root.keyframe_insert(data_path="location",index=2,frame=frame)
-    elif pose in ("shocked","power_up"):
-        root.location.z=.12; root.keyframe_insert(data_path="location",frame=1); root.location.z=0; root.keyframe_insert(data_path="location",frame=end); mouth.scale.z=2.4
-    elif pose=="knocked_back":
-        root.rotation_euler.y=-.2; root.keyframe_insert(data_path="rotation_euler",frame=1); root.rotation_euler.y=.25; root.keyframe_insert(data_path="rotation_euler",frame=end)
-    elif pose=="punching":
-        for frame,angle in ((1,-.1),(max(2,end//2),-.7),(end,.05)):
-            root.rotation_euler.z=angle; root.keyframe_insert(data_path="rotation_euler",frame=frame)
+        if pose in ("shocked","power_up"):
+            root.location.z=.12
+            root.keyframe_insert(data_path="location",index=2,frame=1)
+            root.location.z=0
+            root.keyframe_insert(data_path="location",index=2,frame=end)
+            mouth.scale.z=2.4
+        elif pose=="knocked_back":
+            root.rotation_euler.y=-.2
+            root.keyframe_insert(data_path="rotation_euler",index=1,frame=1)
+            root.rotation_euler.y=.25
+            root.keyframe_insert(data_path="rotation_euler",index=1,frame=end)
+        elif pose=="punching":
+            base_yaw=root.rotation_euler.z
+            for frame,angle in ((1,-.1),(max(2,end//2),-.7),(end,.05)):
+                root.rotation_euler.z=base_yaw+angle
+                root.keyframe_insert(data_path="rotation_euler",index=2,frame=frame)
     return root
 
 def make_glowing_key():
