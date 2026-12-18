@@ -309,7 +309,10 @@ def main():
     pose=str(meta.get("pose","talking")).lower(); x={"left":-2.4,"center":0.0,"right":2.4}.get(meta.get("x_pos"),0.0)
     other=meta.get("other_character","none")
     hero_facing=meta.get("facing","three_quarter")
-    other_x=1.65 if x<.5 else -1.65
+    # Two-shot blocking brings both avatars into the portrait camera's narrower field of view.
+    if other in ("friend","bully","boss"):
+        x=-1.35 if x<.5 else 1.35
+    other_x=1.35 if x<.5 else -1.35
     if other in ("friend","bully","boss") and "facing" not in meta:
         hero_facing="right" if other_x>x else "left"
     character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose),hero_facing)
