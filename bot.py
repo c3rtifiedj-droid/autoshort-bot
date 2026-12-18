@@ -72,22 +72,9 @@ def save_history(title: str) -> None:
 
 def generate_plan(past_topics: list[str]) -> dict:
     avoid = "\n".join(f"- {t}" for t in past_topics[-40:]) or "- None yet"
-    story_formats = [
-        "a mystery where a small clue exposes a much bigger secret",
-        "a high-pressure rescue where every choice costs something",
-        "a clever underdog competition with a surprising rule change",
-        "a friendship conflict caused by a believable misunderstanding",
-        "a contained survival challenge with a strange but consistent rule",
-        "a funny plan that spirals into a heartfelt consequence",
-        "a heist or retrieval mission with a clever non-violent twist",
-        "a time-loop puzzle where the hero learns from each failed attempt",
-        "a creature or robot encounter that changes the hero's priorities",
-        "a public embarrassment that turns into an unexpected act of courage",
-    ]
-    story_format = random.choice(story_formats)
     prompt = f"""
 You are the showrunner and animation director for a cinematic 3D block-world 'What If' YouTube channel with expressive Roblox-inspired characters and fully modeled environments.
-Create an original, fast-paced, emotionally gripping 2nd-person ('you') story. Use this narrative format: {story_format}. The premise may be strange, funny, mysterious, emotional, or adventurous; it does not need to involve a superpower.
+Create an original, fast-paced, emotionally gripping 2nd-person ('you') story. Choose a fresh premise and narrative structure naturally; it may be strange, funny, mysterious, emotional, or adventurous, and it does not need to involve a superpower.
 
 Do NOT repeat any of these past topics:
 {avoid}
