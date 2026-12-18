@@ -99,6 +99,8 @@ class MasterPromptTests(unittest.TestCase):
         self.assertIn("Surprise", prompts[0])
         self.assertIn("Curiosity", prompts[1])
         self.assertIn("Relief and delight", prompts[2])
+        self.assertIn("VERTICAL CROP SAFETY", prompts[0])
+        self.assertIn("narrow central crop", prompts[2])
 
     def test_three_beat_microstory_rejects_full_episode_scene_count(self):
         story = {
@@ -106,6 +108,20 @@ class MasterPromptTests(unittest.TestCase):
             "scenes": [{}] * 48,
         }
         with self.assertRaisesRegex(ValueError, "exactly 3 beats"):
+            compose_three_beat_microstory_prompts(story)
+
+
+    def test_three_beat_microstory_rejects_location_changes(self):
+        story = {
+            "title": "Location Jump", "premise": "A short test",
+            "character_bible": "Kai wears a yellow hoodie.",
+            "scenes": [
+                {"location": "School cafeteria", "action": "Kai finds a clue.", "emotional_beat": "Surprise", "camera": "Close-up", "continuity": "Centered."},
+                {"location": "School cafeteria", "action": "Kai follows it.", "emotional_beat": "Curiosity", "camera": "Tracking", "continuity": "Centered."},
+                {"location": "School roof", "action": "Kai finds the answer.", "emotional_beat": "Relief", "camera": "Close-up", "continuity": "Centered."},
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "one consistent location"):
             compose_three_beat_microstory_prompts(story)
 
 
