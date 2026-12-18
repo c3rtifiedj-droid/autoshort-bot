@@ -67,6 +67,6 @@ jobs:
         with:
           name: roblox-style-renderer-natural-motion-standard
           path: |
-            renderer/out/acting-rich-standard/
+            renderer/out/natural-motion-standard/
           if-no-files-found: error
           retention-days: 7
