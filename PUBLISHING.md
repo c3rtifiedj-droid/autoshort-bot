@@ -15,7 +15,7 @@ in `America/New_York`. GitHub Actions applies the timezone's daylight-saving rul
 - The video must pass FFprobe checks for video and audio streams, minimum resolution,
   duration, and non-trivial file size. The thumbnail must exist and be non-trivial.
 - Duplicate normalized titles and identical video files are rejected.
-- `POSTING_PAUSED=true` in repository Actions variables is an emergency stop.
+- The scheduled workflow hard-codes `POSTING_PAUSED="true"`; changing a repository variable cannot resume uploads. Publishing stays locked until the workflow is deliberately changed and reviewed.
 - API credentials stay in GitHub Actions Secrets, never in source files.
 - The automatic clipper call is disabled in the story workflow. The separate
   `clip_video.yml` workflow remains available and is not counted as one of the
@@ -35,8 +35,7 @@ Optional background-image providers:
 - `CF_ACCOUNT_ID` and `CF_API_TOKEN`
 - `HF_TOKEN`
 
-No secret is needed for the emergency pause. Add the repository Actions variable
-`POSTING_PAUSED` and set it to `true` to stop publishing, or `false` to resume.
+No secret is needed for the emergency pause. Publishing is currently hard-paused in `.github/workflows/main.yml`. Do not add or change a repository variable to resume it; any future publishing change must be deliberate, reviewed, and explicitly approved.
 
 ## Interrupted upload recovery
 
