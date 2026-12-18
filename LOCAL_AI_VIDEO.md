@@ -2,7 +2,7 @@
 
 This documents the planned local-GPU generation path for the Roblox Shorts project. It does not use paid video APIs or send generation jobs to a third-party video service. A compatible Windows PC must be online and registered as a GitHub self-hosted runner for hardware checks and, after a tested renderer is implemented, local generation.
 
-## Selected models (Wan excluded)
+## Previously screened candidates (Wan excluded)
 
 The project previously tested **CogVideoX-2B as its sole candidate**, but the official tokenizer measurement has now ruled it out. No local video model is currently approved. Wan remains excluded. Do not install or download any model until a candidate passes both prompt and hardware checks.
 
@@ -62,8 +62,8 @@ The hardware-check workflow is manual-only and targets the trusted Windows self-
 - GitHub Actions remains the orchestration layer.
 - The current diagnostic workflow targets a Windows self-hosted runner with labels `self-hosted`, `Windows`, and `X64`. It does not yet perform video generation. Standard GitHub-hosted runners do not provide the required local NVIDIA GPU.
 - The runner is opt-in and should only be used for this repository's trusted workflows. Do not run untrusted pull-request code on a personal self-hosted runner.
-- The hardware-check workflow only reports hardware and CUDA availability. It does not download models, generate videos, publish, or access YouTube credentials. The runner workflow must remain manual-only and must never run untrusted pull-request code.
-- `scripts/check_local_ai_hardware.py` now reports available system RAM and a conservative CogVideoX preflight. It requires at least 8 GB available RAM and 40 GB free disk before model setup; this is a project safety gate, not a vendor requirement.
+- The hardware-check workflow only reports hardware and CUDA availability. Its headroom label means only that the read-only diagnostic had enough RAM/disk headroom; it does not approve a model, installation, or generation. It does not download models, generate videos, publish, or access YouTube credentials. The runner workflow must remain manual-only and must never run untrusted pull-request code.
+- `scripts/check_local_ai_hardware.py` reports available system RAM and a conservative read-only hardware-headroom status. It requires at least 8 GB available RAM, 40 GB free disk, and NVIDIA driver tools to report `READ_ONLY_DIAGNOSTIC_READY`; this is a project safety threshold, not a vendor requirement, and does not approve any model setup.
 - FFmpeg remains responsible for stitching, audio, captions, and final vertical encoding.
 - Publishing remains disabled: the scheduled publisher workflow now hard-codes `POSTING_PAUSED="true"` instead of allowing a repository variable to turn uploads back on, and the Shorts workflow hard-codes both `SKIP_UPLOAD="1"` and `POSTING_PAUSED="true"`. Keep these locks in place during development.
 
