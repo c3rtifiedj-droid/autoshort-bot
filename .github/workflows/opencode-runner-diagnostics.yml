@@ -54,6 +54,8 @@ jobs:
             (Join-Path $env:USERPROFILE ".config/opencode/skills"),
             (Join-Path $env:USERPROFILE ".agents/skills"),
             (Join-Path $env:USERPROFILE ".claude/skills"),
+            (Join-Path $env:USERPROFILE "Documents/autoshort-bot/.opencode/skills"),
+            (Join-Path $env:USERPROFILE "Documents/autoshort-bot/.agents/skills"),
             (Join-Path $env:GITHUB_WORKSPACE ".opencode/skills"),
             (Join-Path $env:GITHUB_WORKSPACE ".agents/skills"),
             (Join-Path $env:GITHUB_WORKSPACE ".claude/skills")
