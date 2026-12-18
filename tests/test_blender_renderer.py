@@ -13,6 +13,8 @@ class BlenderRendererTests(unittest.TestCase):
         source=(ROOT/"blender_renderer.py").read_text(encoding="utf-8")
         self.assertIn("it will not fall back to 2D",source)
         self.assertIn("ffprobe",source)
+        self.assertIn("amix=inputs=2",source)
+        self.assertIn("volume=0.14",source)
         self.assertIn('{"video","audio"}.issubset(types)',source.replace(" ", ""))
 
     def test_production_pipeline_defaults_to_blender3d(self):
@@ -65,6 +67,8 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("NARRATION = [",source)
         self.assertIn("build_full_video_3d(audios, SCENES, FINAL)",source)
         self.assertIn("10.0 <= duration <= 15.0",source)
+        self.assertIn('"camera_angle": "side"',source)
+        self.assertIn('"other_facing": "left"',source)
         self.assertNotIn("upload_to_youtube",source)
     def test_manual_clipper_workflow_runs_clipper_and_defaults_to_no_upload(self):
         workflow=(ROOT/".github/workflows/clip_video.yml").read_text(encoding="utf-8")
