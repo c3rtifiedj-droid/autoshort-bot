@@ -76,6 +76,10 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("run: python clipper_bot.py",workflow)
         self.assertIn("default: false",workflow)
         self.assertIn('os.getenv("SKIP_UPLOAD", "1")',clipper)
+        self.assertIn("def validate_clips",clipper)
+        self.assertIn("28.0 <= duration <= 55.0",clipper)
+        self.assertIn("probe_duration(mp4)",clipper)
+        self.assertIn("Rendered Short is missing its audio stream.",clipper)
 
 
     def test_story_caption_and_robot_are_visible_in_scene_source(self):
