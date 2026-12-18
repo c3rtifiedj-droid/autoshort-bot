@@ -118,3 +118,22 @@ The following options were screened against the fixed prompt, 6 GB RTX 3050, 16 
 Sources: [AnimateDiff official repository](https://github.com/guoyww/AnimateDiff), [Stable Video Diffusion model card](https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt), [FreeVideo project](https://github.com/FlashML-org/FreeVideo), [MiniMax H3 deployment and license notes](https://design.minimax.io/h3).
 
 **Decision:** No currently verified local AI video backend meets all requirements on this PC. Keep the AI backend inactive. Continue improving the prompt composer, validation, and isolated preview plumbing; do not install weights, pay for APIs, change the canonical prompt, or enable publishing as a workaround.
+
+## Better non-AI renderer option: Roblox Studio capture
+
+Blender is still selected because it is the only renderer currently wired into the unattended scheduled pipeline. It creates generic procedural block avatars and keyword-selected sets; it does not create actual Roblox Studio scenes or use an AI video model.
+
+The strongest non-AI alternative to investigate is **Roblox Studio for scene construction and animation, with FFmpeg for final editing**. This better matches the target look because Studio uses Roblox rigs, parts, materials, and its own animation system. Roblox documents both a command-line `RunScript` task for executing Luau against a place and an Animation Editor for rig animation:
+- [Roblox Studio command-line interface](https://create.roblox.com/docs/studio/cli)
+- [Roblox Animation Editor](https://create.roblox.com/docs/animation/editor)
+
+There is an important automation gap: Roblox's documented CLI supports opening places and running scripts, but does not document a headless MP4/video-render command. A Studio-to-video pipeline would therefore need a reliable desktop capture stage (for example, a locally installed screen recorder), then FFmpeg for trimming, narration, captions, and vertical output. This has not yet been tested on the Windows runner, so it is **a candidate to prototype, not a replacement already proven to work**. It may require Studio to remain open in an interactive Windows session, which is less reliable than a headless scheduled job.
+
+### Recommendation
+
+1. Do not keep searching for a full AI video model as the only route; the fixed prompt, 6 GB VRAM, available RAM, and free automation requirements currently conflict.
+2. Keep the Blender path as a safe fallback while prototyping a Roblox Studio + desktop-capture preview on the Windows machine. Do not enable publishing or change the scheduled workflow yet.
+3. Compare one identical three-beat story in both renderers. Judge character identity, acting, camera movement, scene coherence, crop, render time, and whether the capture can run unattended.
+4. Switch only if the Studio prototype produces a valid 9:16 MP4 repeatedly and can run without manual intervention. If it cannot, improve the Blender rig and sets rather than replacing a working renderer with an unverified one.
+
+A 2.5D still-image slideshow is not selected as the main replacement: it would be easier to render, but would risk the exact slideshow-like result the fixed master prompt rejects, and the project does not yet have a verified free image-generation API with dependable quotas and character continuity.
