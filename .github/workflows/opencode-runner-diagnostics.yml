@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/opencode-runner-diagnostics.yml"
       - "docs/OPENCODE_RUNNER_SETUP.md"
+      - "scripts/install-stick-figure-skill.ps1"
   pull_request:
     branches: [main]
     paths:
@@ -23,6 +24,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install stick-figure skill from the user's local archive
+        shell: powershell
+        run: |
+          $archive = Join-Path $env:USERPROFILE "Documents/autoshort-bot/Kaz-Studio-Free.zip"
+          if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+            throw "Kaz-Studio-Free.zip was not found in Documents/autoshort-bot."
+          }
+          $installer = Join-Path $env:GITHUB_WORKSPACE "scripts/install-stick-figure-skill.ps1"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
+            throw "Stick-figure skill installer is missing from the checked-out repository."
+          }
+          & $installer -ArchivePath $archive
       - name: Install official OpenCode CLI for the runner account
         shell: powershell
         run: |
