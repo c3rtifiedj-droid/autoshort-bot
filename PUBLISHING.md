@@ -21,19 +21,11 @@ in `America/New_York`. GitHub Actions applies the timezone's daylight-saving rul
   `clip_video.yml` workflow remains available and is not counted as one of the
   three daily story uploads.
 
-## Required Actions secrets
+## Actions secrets
 
-Keep these configured under **Settings → Secrets and variables → Actions → Secrets**:
-
-- `GEMINI_API_KEY`
-- `YT_CLIENT_ID`
-- `YT_CLIENT_SECRET`
-- `YT_REFRESH_TOKEN`
-
-Optional background-image providers:
-
-- `CF_ACCOUNT_ID` and `CF_API_TOKEN`
-- `HF_TOKEN`
+- `GEMINI_API_KEY` is required by the scheduled preview job to generate its story plan.
+- YouTube credentials (`YT_CLIENT_ID`, `YT_CLIENT_SECRET`, and `YT_REFRESH_TOKEN`) are intentionally not passed to the hard-paused scheduled job. Do not expose them to that workflow unless publishing is explicitly approved and the workflow is deliberately redesigned and reviewed.
+- `CF_ACCOUNT_ID`, `CF_API_TOKEN`, and `HF_TOKEN` are not used by the current Blender 3D path and are not passed to the scheduled job.
 
 No secret is needed for the emergency pause. Publishing is currently hard-paused in `.github/workflows/main.yml`. Do not add or change a repository variable to resume it; any future publishing change must be deliberate, reviewed, and explicitly approved.
 
