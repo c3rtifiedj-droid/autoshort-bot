@@ -45,6 +45,8 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("shoulder pivot",source)
         self.assertIn("hip pivot",source)
         self.assertIn("obj.rotation_euler[0]=side*(.48*phase)",source)
+        self.assertIn("obj.rotation_euler[1]=-side*1.15",source)
+        self.assertIn("root.rotation_euler.x=-.2",source)
         self.assertIn('camera_angle=str(meta.get("camera_angle","three_quarter")).lower()',source)
 
     def test_caption_is_camera_parented(self):
