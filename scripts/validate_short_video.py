@@ -1,10 +1,12 @@
 """Dependency-free validation for finished vertical short-video metadata."""
 from __future__ import annotations
 
+import math
 from typing import Any
 
 MIN_SHORT_SECONDS = 9.0
 MAX_SHORT_SECONDS = 15.0
+
 
 def validate_short_video_metadata(probe: dict[str, Any]) -> list[str]:
     """Return validation errors for ffprobe-style JSON; an empty list means valid."""
@@ -16,12 +18,15 @@ def validate_short_video_metadata(probe: dict[str, Any]) -> list[str]:
     videos = [s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"]
     if not videos:
         return ["No video stream found; output is not a playable video."]
-    video = videos[0]
+    audios = [s for s in streams if isinstance(s, dict) and s.get("codec_type") == "audio"]
     errors = []
+    if not audios:
+        errors.append("No audio stream found; finished short must include narration or audio.")
+    video = videos[0]
     try:
         width, height = int(video["width"]), int(video["height"])
     except (KeyError, TypeError, ValueError):
-        return ["Video stream is missing valid width and height."]
+        return errors + ["Video stream is missing valid width and height."]
     if width <= 0 or height <= 0:
         errors.append("Video dimensions must be positive.")
     elif width >= height:
@@ -35,9 +40,12 @@ def validate_short_video_metadata(probe: dict[str, Any]) -> list[str]:
         except (KeyError, TypeError, ValueError):
             errors.append("Video duration is missing or invalid.")
         else:
-            if not MIN_SHORT_SECONDS <= duration <= MAX_SHORT_SECONDS:
+            if not math.isfinite(duration):
+                errors.append("Video duration must be a finite number.")
+            elif not MIN_SHORT_SECONDS <= duration <= MAX_SHORT_SECONDS:
                 errors.append(f"Duration must be {MIN_SHORT_SECONDS:g}-{MAX_SHORT_SECONDS:g} seconds; got {duration:g}.")
     return errors
+
 
 def require_valid_short_video_metadata(probe: dict[str, Any]) -> None:
     """Raise a readable error if the final video fails any acceptance check."""
