@@ -34,8 +34,8 @@ This hardware is at the minimum VRAM threshold for FramePack and Helios group of
 
 ## Current implementation status
 
-- The canonical prompt composer currently exists as a utility and has unit tests.
-- The story planner and production renderer do not yet pass composed prompts into a local text-to-video inference adapter.
+- The canonical prompt composer is now called by the story planner. Each generated plan must include a premise and a character bible; the bot adapts its existing shot fields into one shared-style prompt per scene and stores them as `scene_prompts`.
+- These prompts are currently prepared data only. The production renderer does not consume them, and no local text-to-video inference adapter is connected.
 - No selected model has completed a real generation test on the RTX 3050. None is an active backend or automatic fallback.
 - The current production workflow still renders with Blender. Do not describe this branch as AI-video production-ready until that path is replaced and a sample passes the gates below.
 
