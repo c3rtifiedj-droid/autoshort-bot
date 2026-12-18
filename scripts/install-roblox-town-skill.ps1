@@ -1,16 +1,31 @@
 param(
-    [string]$ArchivePath = ".\roblox-in-this-town-main(1).zip",
+    [string]$ArchivePath = "",
     [string]$Destination = ".\.opencode\skills\roblox-in-this-town"
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path ".").Path
-$archive = Join-Path $repoRoot $ArchivePath
+if ([string]::IsNullOrWhiteSpace($ArchivePath)) {
+    $candidates = @(
+        "roblox-in-this-town-main(2).zip",
+        "roblox-in-this-town-main(1).zip",
+        "roblox-in-this-town.zip"
+    )
+    $archive = $candidates |
+        ForEach-Object { Join-Path $repoRoot $_ } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+        Select-Object -First 1
+    if (-not $archive) {
+        throw "Skill ZIP not found. Put roblox-in-this-town-main(2).zip or roblox-in-this-town-main(1).zip in the repository root, or pass -ArchivePath."
+    }
+} else {
+    $archive = Join-Path $repoRoot $ArchivePath
+    if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+        throw "Archive not found: $archive."
+    }
+}
 $destinationPath = Join-Path $repoRoot $Destination
 
-if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
-    throw "Archive not found: $archive. Put roblox-in-this-town-main(1).zip in the repository root, then run this script again."
-}
 if (Test-Path -LiteralPath $destinationPath) {
     throw "Destination already exists: $destinationPath. Move it aside first; this script will not overwrite an existing skill."
 }
