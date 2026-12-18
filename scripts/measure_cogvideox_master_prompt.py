@@ -1,6 +1,7 @@
 """Measure the unchanged canonical master prompt with CogVideoX's real tokenizer.
 
 Downloads only tokenizer assets (not video model weights) when run in CI.
+The check reports incompatibility without failing unrelated repository tests.
 """
 from __future__ import annotations
 
