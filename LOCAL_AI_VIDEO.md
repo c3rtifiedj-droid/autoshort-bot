@@ -1,6 +1,6 @@
 # Local AI Video Backends (Experimental)
 
-This is a local-GPU generation path for the Roblox Shorts project. It does not use paid video APIs and does not send generation jobs to a third-party video service. A Windows PC with a compatible NVIDIA GPU must be online and registered as a GitHub self-hosted runner before Actions can render video.
+This documents the planned local-GPU generation path for the Roblox Shorts project. It does not use paid video APIs or send generation jobs to a third-party video service. A compatible Windows PC must be online and registered as a GitHub self-hosted runner for hardware checks and, after a tested renderer is implemented, local generation.
 
 ## Selected models (Wan excluded)
 
@@ -26,11 +26,18 @@ This hardware is at the minimum VRAM threshold for FramePack and Helios group of
 ## Automation design
 
 - GitHub Actions remains the orchestration layer.
-- A Windows self-hosted runner with labels `self-hosted`, `Windows`, `X64`, and `gpu` performs local generation. Standard GitHub-hosted runners do not provide the required local NVIDIA GPU.
+- The current diagnostic workflow targets a Windows self-hosted runner with labels `self-hosted`, `Windows`, and `X64`. It does not yet perform video generation. Standard GitHub-hosted runners do not provide the required local NVIDIA GPU.
 - The runner is opt-in and should only be used for this repository's trusted workflows. Do not run untrusted pull-request code on a personal self-hosted runner.
-- The smoke-check workflow only reports hardware and CUDA availability. It does not download models, generate videos, publish, or access YouTube credentials.
+- The hardware-check workflow only reports hardware and CUDA availability. It does not download models, generate videos, publish, or access YouTube credentials. The runner workflow must remain manual-only and must never run untrusted pull-request code.
 - FFmpeg remains responsible for stitching, audio, captions, and final vertical encoding.
 - Publishing remains disabled. Keep `POSTING_PAUSED=true`.
+
+## Current implementation status
+
+- The canonical prompt composer currently exists as a utility and has unit tests.
+- The story planner and production renderer do not yet pass composed prompts into a local text-to-video inference adapter.
+- No selected model has completed a real generation test on the RTX 3050. None is an active backend or automatic fallback.
+- The current production workflow still renders with Blender. Do not describe this branch as AI-video production-ready until that path is replaced and a sample passes the gates below.
 
 ## Acceptance gates before a model becomes active
 
