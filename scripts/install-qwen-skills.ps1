@@ -1,20 +1,38 @@
 [CmdletBinding()]
 param(
-    [string]$RobloxArchive = ".\roblox-in-this-town-main(2).zip",
-    [string]$KazArchive = ".\Kaz-Studio-Free.zip"
+    [string]$RobloxArchive = "roblox-in-this-town-main(2).zip",
+    [string]$KazArchive = "Kaz-Studio-Free.zip"
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Push-Location $repoRoot
 try {
-    $robloxPath = Join-Path $repoRoot $RobloxArchive
-    $kazPath = Join-Path $repoRoot $KazArchive
-    foreach ($archive in @($robloxPath, $kazPath)) {
-        if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
-            throw "Required skill archive not found: $archive"
+    function Resolve-SkillArchive([string]$Requested, [string]$DefaultName) {
+        $candidates = @()
+        if ([System.IO.Path]::IsPathRooted($Requested)) {
+            $candidates += $Requested
+        } else {
+            $candidates += Join-Path $repoRoot $Requested
+            $candidates += Join-Path $env:USERPROFILE "Downloads\$DefaultName"
+            $candidates += Join-Path $env:USERPROFILE "Desktop\$DefaultName"
         }
+        $source = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        if (-not $source) {
+            throw "Could not find $DefaultName. Put it in the repository root or Downloads folder."
+        }
+        $destination = Join-Path $repoRoot $DefaultName
+        if ([System.IO.Path]::GetFullPath($source) -ne [System.IO.Path]::GetFullPath($destination)) {
+            if (Test-Path -LiteralPath $destination) {
+                throw "The repository already contains $DefaultName but the requested source is elsewhere. Nothing was overwritten."
+            }
+            Copy-Item -LiteralPath $source -Destination $destination
+        }
+        return $DefaultName
     }
+
+    $KazArchiveName = Resolve-SkillArchive $KazArchive "Kaz-Studio-Free.zip"
+    $RobloxArchiveName = Resolve-SkillArchive $RobloxArchive "roblox-in-this-town-main(2).zip"
 
     $agentsSkills = Join-Path $repoRoot ".agents\skills"
     $qwenStick = Join-Path $agentsSkills "stick-figure"
@@ -24,11 +42,11 @@ try {
     }
 
     Write-Host "Installing the existing Windows stick-figure engine..."
-    & powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\install-stick-figure-skill.ps1" -ArchivePath $KazArchive
+    & powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\install-stick-figure-skill.ps1" -ArchivePath $KazArchiveName
     if ($LASTEXITCODE -ne 0) { throw "Stick-figure skill installation failed." }
 
     Write-Host "Installing the Roblox In This Town reference skill..."
-    & powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\install-roblox-town-skill.ps1" -ArchivePath $RobloxArchive
+    & powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\install-roblox-town-skill.ps1" -ArchivePath $RobloxArchiveName
     if ($LASTEXITCODE -ne 0) { throw "Roblox skill installation failed." }
 
     New-Item -ItemType Directory -Path $agentsSkills -Force | Out-Null
