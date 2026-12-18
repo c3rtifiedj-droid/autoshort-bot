@@ -1,6 +1,11 @@
 name: OpenCode Runner Diagnostics
 
 on:
+  push:
+    branches: [setup/opencode-runner-diagnostics]
+    paths:
+      - ".github/workflows/opencode-runner-diagnostics.yml"
+      - "docs/OPENCODE_RUNNER_SETUP.md"
   pull_request:
     branches: [main]
     paths:
@@ -18,7 +23,7 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Check OpenCode, skills, Node.js, and FFmpeg
+      - name: Check OpenCode, skills, Python, Node.js, and FFmpeg
         shell: powershell
         run: |
           $ErrorActionPreference = "Continue"
@@ -68,6 +73,25 @@ jobs:
             } else {
               $report += "$skill skill: NOT FOUND in standard skill locations for the runner account"
             }
+          }
+
+
+          $python = Get-Command python -ErrorAction SilentlyContinue
+          if ($python) {
+            $pythonVersion = (& python --version 2>&1 | Select-Object -First 1)
+            $pythonOk = $false
+            try {
+              $pythonOk = ((& python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)") -eq $null) -and ($LASTEXITCODE -eq 0)
+            } catch {
+              $pythonOk = $false
+            }
+            if ($pythonOk) {
+              $report += "Python 3.10+: FOUND ($pythonVersion)"
+            } else {
+              $report += "Python 3.10+: NOT READY ($pythonVersion)"
+            }
+          } else {
+            $report += "Python 3.10+: NOT FOUND on the runner PATH"
           }
 
           foreach ($tool in @("node", "ffmpeg")) {
