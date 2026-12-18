@@ -92,7 +92,7 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertNotIn("upload_to_youtube",source)
     def test_prototype_preview_is_vertical_and_never_publishes(self):
         script=(ROOT/"scripts/render_roblox_short_preview.py").read_text(encoding="utf-8")
-        workflow=(ROOT/".github/workflows/roblox-shorts-prototype.yml").read_text(encoding="utf-8")
+        workflow=(ROOT/".github/workflows/blender-story-preview.yml").read_text(encoding="utf-8")
         self.assertIn("1080x1920",script) if "1080x1920" in script else self.assertIn("10.0 <= duration <= 15.0",script)
         self.assertIn("build_full_video_3d(audios, SCENES, OUT)",script)
         self.assertNotIn("upload_to_youtube",script)
