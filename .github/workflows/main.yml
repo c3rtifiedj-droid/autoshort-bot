@@ -53,7 +53,7 @@ jobs:
           BLENDER_BIN: blender
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: surfaceless
-          POSTING_PAUSED: ${{ vars.POSTING_PAUSED || 'true' }}
+          POSTING_PAUSED: "true"
           SCHEDULE_SLOT: ${{ github.event.schedule || 'manual' }}
         run: python safe_runner.py
       - name: Save rendered video and thumbnail for review
