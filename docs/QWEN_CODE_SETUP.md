@@ -31,7 +31,7 @@ Official references:
 
 ## 2. Install both skills for Qwen Code
 
-Put these two archives in the repository root:
+The installer looks for these archives in the repository root or Downloads folder:
 - Kaz-Studio-Free.zip
 - roblox-in-this-town-main(2).zip
 
@@ -61,7 +61,7 @@ The Roblox Studio MCP connection currently belongs to OpenCode. Installing Qwen 
 
 Qwen Code reads MCP servers from mcpServers in %USERPROFILE%\.qwen\settings.json (or project .qwen\settings.json). The equivalent server entry must be recreated using the exact transport, command, arguments, environment-variable names, and endpoint used by the existing Roblox MCP server.
 
-Do not copy OpenCode entire config file over Qwen settings, and do not put tokens, API keys, cookies, or private values in this repository. Keep the OpenCode configuration untouched. Use environment-variable references for any secrets. Once configured, run:
+Do not copy the entire OpenCode config over Qwen settings, and do not put tokens, API keys, cookies, or private values in this repository. Keep the OpenCode configuration untouched. Use environment-variable references for any secrets. Once configured, run:
 
     qwen
     /mcp
