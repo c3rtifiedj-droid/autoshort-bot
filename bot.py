@@ -25,7 +25,7 @@ from googleapiclient.http import MediaFileUpload
 from PIL import Image, ImageDraw, ImageFont
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-VOICE = "en-US-AndrewNeural"
+VOICE = os.getenv("TTS_VOICE", "en-US-ChristopherNeural")
 
 WIDTH, HEIGHT, FPS = 1280, 720, 24
 NUM_SCENES = 48
@@ -41,7 +41,7 @@ FINAL = Path("final.mp4")
 THUMB_PATH = WORK / "thumbnail.jpg"
 
 IMAGE_STYLE = (
-    "flat 2D vector cartoon background art, minimalist geometric shapes, clean solid colors with subtle cel shading, "
+    "stylized 3D block-world game environment, chunky modeled props, tactile materials, cinematic game lighting, "
     "modern indie YouTube storytime animation style, dramatic moody lighting, empty floor and stage space in the foreground, "
     "no people, no characters, no text, no watermark, 16:9 widescreen"
 )
@@ -83,7 +83,12 @@ Story & pacing rules:
 2. Trigger the power through a sudden high-stakes near-miss or crisis.
 3. Show 3 escalating trials: testing the power in secret with your best friend, a public rematch against a bully/rival, and a high-stakes final showdown.
 4. Mix punchy narration with sharp, funny, or tense back-and-forth dialogue.
-5. Break the story into EXACTLY {NUM_SCENES} fast-paced shots (12-18 words per shot so every cut happens every 3-4 seconds).
+5. Break the story into EXACTLY {NUM_SCENES} distinct fast-paced shots (12-18 words per shot). Never repeat or pad a scene.
+6. Give every scene a clear action that changes the situation; avoid static talking poses and generic filler.
+7. Vary camera angle and character facing: characters should look at who/what they interact with, not the camera by default.
+8. Give the hero, friend, and rival distinct clothing, hair, colors, and accessories; maintain continuity.
+9. Use specific physical actions (grab, turn, duck, point, sprint, open, stumble) and meaningful reactions.
+10. Include short quoted character dialogue naturally inside narration; do not make every line sound like a narrator explaining events.
 
 Return ONLY valid JSON with this exact schema:
 {{
@@ -128,12 +133,36 @@ Return ONLY valid JSON with this exact schema:
     if resp is None:
         raise RuntimeError("All Gemini models temporarily unavailable after retries.")
 
-    data = json.loads(resp.text)
-    scenes = data.get("scenes", [])[:NUM_SCENES]
-    if not scenes:
-        raise RuntimeError("Gemini returned an empty scenes list.")
-    while len(scenes) < NUM_SCENES:
-        scenes.append(scenes[-1].copy())
+    try:
+        data = json.loads(resp.text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Gemini returned invalid story JSON; refusing to render a corrupted plan.") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError("Gemini story plan must be a JSON object.")
+    scenes = data.get("scenes")
+    if not isinstance(scenes, list) or len(scenes) != NUM_SCENES:
+        actual = len(scenes) if isinstance(scenes, list) else "not a list"
+        raise RuntimeError(
+            f"Gemini must return exactly {NUM_SCENES} scenes; got {actual}. "
+            "Refusing to duplicate the last scene or silently pad the story."
+        )
+    required = ("narration", "caption", "bg_prompt", "pose")
+    seen_lines = set()
+    for index, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            raise RuntimeError(f"Scene {index} is not a JSON object.")
+        missing = [key for key in required if not str(scene.get(key, "")).strip()]
+        if missing:
+            raise RuntimeError(f"Scene {index} is missing required fields: {', '.join(missing)}.")
+        line = re.sub(r"\\s+", " ", str(scene["narration"]).casefold()).strip()
+        if line in seen_lines:
+            raise RuntimeError(f"Scene {index} repeats an earlier narration line.")
+        seen_lines.add(line)
+        scene["facing"] = scene.get("facing", "three_quarter")
+        scene["camera_angle"] = scene.get("camera_angle", "three_quarter")
+    for key in ("title", "description", "thumbnail_text"):
+        if not str(data.get(key, "")).strip():
+            raise RuntimeError(f"Gemini story plan is missing {key!r}.")
     data["scenes"] = scenes
     return data
 
@@ -250,7 +279,7 @@ async def _tts_async(scenes: list[dict]) -> list[Path]:
     for i, s in enumerate(scenes):
         mp3 = WORK / f"voice_{i}.mp3"
         text = (s.get("narration") or "...").strip()
-        comm = edge_tts.Communicate(text, VOICE, rate="+6%")
+        comm = edge_tts.Communicate(text, VOICE, rate=os.getenv("TTS_RATE", "-4%"), pitch=os.getenv("TTS_PITCH", "+0Hz"))
         await comm.save(str(mp3))
         paths.append(mp3)
     return paths
