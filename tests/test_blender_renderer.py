@@ -49,6 +49,19 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("root.rotation_euler.x=-.2",source)
         self.assertIn('camera_angle=str(meta.get("camera_angle","three_quarter")).lower()',source)
 
+    def test_shorts_output_is_vertical_and_camera_moves_are_authored(self):
+        scene=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
+        renderer=(ROOT/"blender_renderer.py").read_text(encoding="utf-8")
+        bot=(ROOT/"bot.py").read_text(encoding="utf-8")
+        self.assertIn("s.render.resolution_x=1080; s.render.resolution_y=1920",scene)
+        self.assertIn('camera.data.sensor_fit="VERTICAL"',scene)
+        self.assertIn('move=str(meta.get("camera_move","push_in")).lower()',scene)
+        self.assertIn('"orbit"',scene)
+        self.assertIn("scale=1080:1920",renderer)
+        self.assertIn('(video.get("width"),video.get("height"))!=(1080,1920)',renderer.replace(" ",""))
+        self.assertIn("WIDTH, HEIGHT, FPS = 1080, 1920, 24",bot)
+        self.assertIn('camera_move": "push_in | pull_back | track | orbit"',bot)
+
     def test_caption_is_camera_parented(self):
         source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
         self.assertIn("panel.parent=camera",source)
