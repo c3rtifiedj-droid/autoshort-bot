@@ -66,10 +66,6 @@ class PublishGuardTests(unittest.TestCase):
         self.assertEqual(saved["published_history"][0]["video_id"], "youtube123")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SafeRunnerPreviewTests(unittest.TestCase):
     def test_paused_run_renders_without_uploading_or_running_clipper(self):
         from safe_runner import run_pipeline
@@ -153,3 +149,7 @@ class SafeRunnerPreviewTests(unittest.TestCase):
         self.assertEqual(guard.events, [
             "check", ("reserve", "Test story"), ("published", "video123")
         ])
+
+
+if __name__ == "__main__":
+    unittest.main()
