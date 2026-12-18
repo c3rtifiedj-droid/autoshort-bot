@@ -30,7 +30,7 @@ def build_full_video_3d(audios: list[Path],scenes: list[dict],final_path: Path=P
         print(f"[3d] Rendering fully 3D scene {i+1}/{len(scenes)}...",flush=True)
         _run([blender,"--background","--factory-startup","--python",str(script),"--","--output",str(raw),"--duration",f"{duration:.3f}","--scene-json",json.dumps(metadata,ensure_ascii=False,separators=(",",":"))])
         _require_file(raw,"Blender render")
-        _run([ffmpeg,"-y","-i",str(raw),"-i",str(audio),"-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
+        _run([ffmpeg,"-y","-i",str(raw),"-i",str(audio),"-map","0:v:0","-map","1:a:0","-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1","-r","24","-af","apad","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
         _require_file(clip,"Muxed scene"); raw.unlink(missing_ok=True); clips.append(clip)
     concat=(work/"concat_3d.txt").resolve(); concat.write_text("".join(f"file '{c.as_posix()}'\n" for c in clips),encoding="utf-8")
     final=final_path.resolve(); final.parent.mkdir(parents=True,exist_ok=True)
@@ -52,7 +52,11 @@ def build_full_video_3d(audios: list[Path],scenes: list[dict],final_path: Path=P
         print("[3d] No background music asset found; keeping narration-only audio.",flush=True)
         _run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),"-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",str(final)])
     _require_file(final,"Final 3D video")
-    probe=subprocess.run([ffprobe,"-v","error","-show_entries","stream=codec_type","-of","json",str(final)],capture_output=True,text=True,check=True)
-    types={s.get("codec_type") for s in json.loads(probe.stdout).get("streams",[])}
+    probe=subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height","-of","json",str(final)],capture_output=True,text=True,check=True)
+    streams=json.loads(probe.stdout).get("streams",[])
+    types={s.get("codec_type") for s in streams}
+    video=next((s for s in streams if s.get("codec_type")=="video"),{})
     if not {"video","audio"}.issubset(types): raise RuntimeError("Final 3D video is missing an audio or video stream.")
-    print(f"[3d] Finished fully 3D story video: {final}",flush=True)
+    if (video.get("width"),video.get("height"))!=(1080,1920):
+        raise RuntimeError(f"Final Shorts video must be 1080x1920; got {video.get('width')}x{video.get('height')}.")
+    print(f"[3d] Finished vertical 1080x1920 story video: {final}",flush=True)

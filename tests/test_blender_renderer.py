@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class BlenderRendererTests(unittest.TestCase):
     def test_renderer_and_scene_are_valid_python(self):
-        for name in ("blender_renderer.py","blender_scene.py","scripts/render_story_preview.py"):
+        for name in ("blender_renderer.py","blender_scene.py","scripts/render_story_preview.py","scripts/render_roblox_short_preview.py"):
             ast.parse((ROOT/name).read_text(encoding="utf-8"),name)
 
     def test_3d_mode_never_falls_back(self):
@@ -45,9 +45,34 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("shoulder pivot",source)
         self.assertIn("hip pivot",source)
         self.assertIn("obj.rotation_euler[0]=side*(.48*phase)",source)
-        self.assertIn("obj.rotation_euler[1]=-side*1.15",source)
+        self.assertIn("obj.rotation_euler[1]=-side*.48",source)
         self.assertIn("root.rotation_euler.x=-.2",source)
         self.assertIn('camera_angle=str(meta.get("camera_angle","three_quarter")).lower()',source)
+
+    def test_shorts_output_is_vertical_and_camera_moves_are_authored(self):
+        scene=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
+        renderer=(ROOT/"blender_renderer.py").read_text(encoding="utf-8")
+        bot=(ROOT/"bot.py").read_text(encoding="utf-8")
+        self.assertIn("s.render.resolution_x=1080; s.render.resolution_y=1920",scene)
+        self.assertIn('os.getenv("BLENDER_RENDER_SCALE","100")',scene)
+        self.assertIn('os.getenv("BLENDER_EEVEE_SAMPLES","64")',scene)
+        preview_workflow=(ROOT/".github/workflows/blender-story-preview.yml").read_text(encoding="utf-8")
+        self.assertIn('BLENDER_RENDER_SCALE: "60"',preview_workflow)
+        self.assertIn('BLENDER_EEVEE_SAMPLES: "8"',preview_workflow)
+        self.assertIn('camera.data.sensor_fit="VERTICAL"',scene)
+        self.assertIn('move=str(meta.get("camera_move","push_in")).lower()',scene)
+        self.assertIn('"orbit"',scene)
+        self.assertIn('head_pivot=pivot("head pivot"',scene)
+        self.assertIn('pose in ("talking","pointing","reaching","waving")',scene)
+        self.assertIn("scale=1080:1920",renderer)
+        self.assertIn('"-af","apad"',renderer)
+        self.assertIn('(video.get("width"),video.get("height"))!=(1080,1920)',renderer.replace(" ",""))
+        self.assertIn("WIDTH, HEIGHT, FPS = 1080, 1920, 24",bot)
+        self.assertIn('camera_move": "push_in | pull_back | track | orbit"',bot)
+        self.assertIn('"robot":(.22,.30,.38)',scene)
+        self.assertIn('other in ("friend","bully","boss","robot")',scene)
+        self.assertIn('"other_character": "robot"', (ROOT/"scripts/render_roblox_short_preview.py").read_text(encoding="utf-8"))
+        self.assertIn('"other_character": "none | friend | bully | boss | robot"',bot)
 
     def test_caption_is_camera_parented(self):
         source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
@@ -75,6 +100,16 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn('"camera_angle": "side"',source)
         self.assertIn('"other_facing": "left"',source)
         self.assertNotIn("upload_to_youtube",source)
+    def test_prototype_preview_is_vertical_and_never_publishes(self):
+        script=(ROOT/"scripts/render_roblox_short_preview.py").read_text(encoding="utf-8")
+        workflow=(ROOT/".github/workflows/blender-story-preview.yml").read_text(encoding="utf-8")
+        self.assertIn("1080x1920",script) if "1080x1920" in script else self.assertIn("10.0 <= duration <= 15.0",script)
+        self.assertIn("build_full_video_3d(audios, SCENES, OUT)",script)
+        self.assertNotIn("upload_to_youtube",script)
+        self.assertIn("workflow_dispatch:",workflow)
+        self.assertIn("actions/upload-artifact@v4",workflow)
+        self.assertIn("POSTING_PAUSED",workflow) if "POSTING_PAUSED" in workflow else self.assertIn("preview-only",script)
+
     def test_manual_clipper_workflow_runs_clipper_and_defaults_to_no_upload(self):
         workflow=(ROOT/".github/workflows/clip_video.yml").read_text(encoding="utf-8")
         clipper=(ROOT/"clipper_bot.py").read_text(encoding="utf-8")

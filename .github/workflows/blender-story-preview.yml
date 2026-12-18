@@ -4,6 +4,15 @@ on:
   push:
     branches:
       - feature/3d-character-camera-polish
+      - feature/roblox-shorts-cinematic-prototype
+  pull_request:
+    branches:
+      - feature/3d-character-camera-polish
+    paths:
+      - "blender_scene.py"
+      - "blender_renderer.py"
+      - "scripts/render_roblox_short_preview.py"
+      - ".github/workflows/blender-story-preview.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,16 +46,19 @@ jobs:
           BLENDER_BIN: blender
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
+          BLENDER_RENDER_SCALE: "60"
+          BLENDER_EEVEE_SAMPLES: "8"
+          # Keep the preview lightweight while validating full-size vertical delivery.
         run: |
-          .venv/bin/python scripts/render_story_preview.py
+          .venv/bin/python scripts/render_roblox_short_preview.py
 
       - name: Validate story duration and streams
         run: |
-          test -s preview/short-story-preview.mp4
-          ffprobe -v error -show_entries stream=codec_type,width,height -show_entries format=duration -of json preview/short-story-preview.mp4
+          test -s artifacts/roblox-shorts-prototype.mp4
+          ffprobe -v error -show_entries stream=codec_type,width,height -show_entries format=duration -of json artifacts/roblox-shorts-prototype.mp4
           python3 - <<'PY'
           import json, subprocess
-          path = "preview/short-story-preview.mp4"
+          path = "artifacts/roblox-shorts-prototype.mp4"
           data = json.loads(subprocess.check_output([
               "ffprobe", "-v", "error", "-show_entries",
               "stream=codec_type,width,height", "-show_entries",
@@ -54,17 +66,17 @@ jobs:
           ], text=True))
           streams = data.get("streams", [])
           video = next((s for s in streams if s.get("codec_type") == "video"), None)
-          assert video and video.get("width", 0) >= 640 and video.get("height", 0) >= 360, data
+          assert video and (video.get("width"), video.get("height")) == (1080, 1920), data
           assert any(s.get("codec_type") == "audio" for s in streams), data
           duration = float(data.get("format", {}).get("duration", 0))
           assert 10 <= duration <= 15, data
-          print(f"Validated narrated story: {video['width']}x{video['height']}, {duration:.2f}s")
+          print(f"Validated vertical Shorts preview: {video['width']}x{video['height']}, {duration:.2f}s")
           PY
 
       - name: Upload complete story preview
         uses: actions/upload-artifact@v4
         with:
-          name: blender-3d-short-story-preview
-          path: preview/short-story-preview.mp4
+          name: roblox-shorts-prototype-preview
+          path: artifacts/roblox-shorts-prototype.mp4
           if-no-files-found: error
           retention-days: 7

@@ -117,11 +117,11 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
     """Build a distinct block avatar with shoulder/hip pivots and readable actions."""
     identity=str(name).lower()
     expression=str(expression or pose).lower()
-    skin_rgb={"hero":(.68,.43,.29),"friend":(.88,.66,.48),"bully":(.48,.29,.20),"boss":(.72,.57,.43)}.get(identity,(.72,.49,.34))
-    hair_rgb={"hero":(.035,.025,.02),"friend":(.24,.10,.035),"bully":(.88,.63,.18),"boss":(.28,.30,.34)}.get(identity,(.08,.06,.05))
+    skin_rgb={"hero":(.68,.43,.29),"friend":(.88,.66,.48),"bully":(.48,.29,.20),"boss":(.72,.57,.43),"robot":(.22,.30,.38)}.get(identity,(.72,.49,.34))
+    hair_rgb={"hero":(.035,.025,.02),"friend":(.24,.10,.035),"bully":(.88,.63,.18),"boss":(.28,.30,.34),"robot":(.08,.12,.16)}.get(identity,(.08,.06,.05))
     skin=mat(name+" skin",skin_rgb); clothes=mat(name+" outfit",outfit_rgb)
     accent=mat(name+" accent",accent_rgb,.12); hair=mat(name+" hair",hair_rgb)
-    dark=mat(name+" dark",(.025,.035,.055)); eyes=mat(name+" eyes",(.95,.98,1),emission=.08)
+    dark=mat(name+" dark",(.025,.035,.055)); eyes=mat(name+" eyes",(.18,.92,1),emission=1.4) if identity=="robot" else mat(name+" eyes",(.95,.98,1),emission=.08)
     root=bpy.data.objects.new(name+" root",None); bpy.context.collection.objects.link(root)
     root.location=(x,-.35,0)
     root.rotation_euler.z={"camera":0.0,"left":-math.pi/2,"right":math.pi/2,"away":math.pi,"three_quarter":math.pi/4}.get(str(facing).lower(),0.0)
@@ -138,31 +138,46 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
         attach(obj)
         return obj
 
+    head_pivot=pivot("head pivot",(x,-.04,2.42))
+    def attach_head(obj):
+        obj.parent=head_pivot
+        obj.matrix_parent_inverse=head_pivot.matrix_world.inverted()
+        return obj
+
     attach(cube(name+" torso",(x,0,1.48),(.92,.52,1),clothes,.09))
     attach(cube(name+" belt",(x,-.28,1.08),(.78,.06,.12),accent,.025))
-    attach(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
-    if identity=="bully":
-        attach(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),hair,.04))
+    attach_head(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
+    if identity=="robot":
+        # Mechanical silhouette: no hair or human skin, with a lit face and chest.
+        attach_head(cube(name+" robot forehead plate",(x,-.405,2.68),(.62,.055,.12),accent,.025))
+        for dx in (-.48,.48):
+            attach_head(cube(name+" robot ear bolt",(x+dx,-.02,2.43),(.16,.22,.20),accent,.035))
+        attach_head(cube(name+" robot antenna",(x,-.02,3.02),(.075,.075,.30),accent,.02))
+        attach_head(sphere(name+" robot antenna light",(x,-.02,3.19),(.12,.12,.12),eyes))
+        attach(cube(name+" robot chest screen",(x,-.285,1.62),(.48,.055,.38),dark,.04))
+        attach(cube(name+" robot chest light",(x,-.325,1.66),(.24,.025,.09),eyes,.015))
+    elif identity=="bully":
+        attach_head(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),hair,.04))
         for dx in (-.30,0,.30):
-            attach(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),hair,.025))
+            attach_head(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),hair,.025))
     elif identity=="friend":
-        attach(cube(name+" swept hair",(x,-.02,2.84),(.92,.70,.25),hair,.09))
-        attach(cube(name+" side fringe",(x-.30,-.39,2.70),(.28,.12,.35),hair,.04))
+        attach_head(cube(name+" swept hair",(x,-.02,2.84),(.92,.70,.25),hair,.09))
+        attach_head(cube(name+" side fringe",(x-.30,-.39,2.70),(.28,.12,.35),hair,.04))
         attach(cube(name+" backpack",(x,.30,1.55),(.70,.25,.78),mat(name+" backpack",(.16,.12,.09)),.07))
     elif identity=="boss":
-        attach(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),hair,.035))
-        attach(cube(name+" glasses",(x,-.425,2.48),(.62,.055,.10),accent,.025))
+        attach_head(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),hair,.035))
+        attach_head(cube(name+" glasses",(x,-.425,2.48),(.62,.055,.10),accent,.025))
     else:
-        attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),hair,.05))
+        attach_head(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),hair,.05))
         attach(cube(name+" jacket stripe",(x,-.285,1.55),(.12,.035,.58),accent,.015))
 
     for ex in (-.18,.18):
-        attach(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
+        attach_head(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
     mouth_size=(.22,.05,.17) if expression in ("shocked","surprised","scared") else ((.24,.05,.045) if expression in ("happy","smiling") else (.17,.045,.055))
-    mouth=attach(cube(name+" mouth",(x,-.39,2.25),mouth_size,dark,.015))
+    mouth=attach_head(cube(name+" mouth",(x,-.39,2.25),mouth_size,dark,.015))
     brow_mat=mat(name+" eyebrows",(.12,.075,.055))
     for ex in (-.18,.18):
-        brow=attach(cube(name+" eyebrow",(x+ex,-.405,2.66),(.23,.07,.055),brow_mat,.02))
+        brow=attach_head(cube(name+" eyebrow",(x+ex,-.405,2.66),(.23,.07,.055),brow_mat,.02))
         if expression in ("angry","determined","focused"):
             brow.rotation_euler[1]=-.28 if ex<0 else .28
         elif expression in ("shocked","surprised","scared"):
@@ -185,6 +200,13 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
         legs.append((hip,side))
 
     end=max(2,int(duration*24))
+    # Head acting keeps attention on the scene partner or the important prop.
+    head_pivot.rotation_mode="XYZ"
+    head_yaw={"left":-.62,"right":.62,"away":math.pi,"three_quarter":.28}.get(str(facing).lower(),0.0)
+    head_pivot.rotation_euler.z=head_yaw
+    head_pivot.keyframe_insert(data_path="rotation_euler",frame=1)
+    head_pivot.rotation_euler.z=head_yaw+(.10 if expression in ("talking","happy") else -.06)
+    head_pivot.keyframe_insert(data_path="rotation_euler",frame=end)
     if pose in ("walking","running"):
         cycles=3 if pose=="walking" else 5
         for obj,side in arms:
@@ -210,18 +232,41 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
             root.location.z=z
             root.keyframe_insert(data_path="location",index=2,frame=frame)
     else:
+        # Dialogue and reactions use visible shoulder gestures rather than a frozen idle pose.
+        if pose in ("talking","pointing","reaching","waving"):
+            mid=max(2,end//2)
+            for shoulder,side in arms:
+                shoulder.rotation_mode="XYZ"
+                if pose=="talking":
+                    values=((1,.10*side),(mid,.58*side),(end,.08*side))
+                    for frame,value in values:
+                        shoulder.rotation_euler[0]=value
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
+                elif pose=="pointing" and side==1:
+                    for frame,value in ((1,-.25),(mid,-1.05),(end,-.72)):
+                        shoulder.rotation_euler[0]=value
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
+                elif pose=="reaching":
+                    for frame,value in ((1,-.15),(mid,-.88),(end,-.65)):
+                        shoulder.rotation_euler[0]=value
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
+                elif pose=="waving" and side==1:
+                    for frame,value in ((1,-.25),(mid,-1.35),(end,-1.05)):
+                        shoulder.rotation_euler[0]=value
+                        shoulder.rotation_euler[1]=-.35
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
         for obj,side in arms:
             obj.rotation_mode="XYZ"
             if pose in ("shocked","power_up"):
                 obj.rotation_euler[0]=0
-                obj.rotation_euler[1]=-side*1.15
+                obj.rotation_euler[1]=-side*.48
             else:
                 obj.rotation_euler[0]=side*.12
             if pose=="punching" and side==1:
                 obj.rotation_euler[0]=-1.25
             obj.keyframe_insert(data_path="rotation_euler",frame=1)
             if pose in ("shocked","power_up"):
-                obj.rotation_euler[1]=-side*1.32
+                obj.rotation_euler[1]=-side*.58
             else:
                 obj.rotation_euler[0]+=.3*side
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
@@ -273,13 +318,16 @@ def main():
     pose=str(meta.get("pose","talking")).lower(); x={"left":-2.4,"center":0.0,"right":2.4}.get(meta.get("x_pos"),0.0)
     other=meta.get("other_character","none")
     hero_facing=meta.get("facing","three_quarter")
-    other_x=2.55 if x<.5 else -2.55
-    if other in ("friend","bully","boss") and "facing" not in meta:
+    # Two-shot blocking brings both avatars into the portrait camera's narrower field of view.
+    if other in ("friend","bully","boss","robot"):
+        x=-1.35 if x<.5 else 1.35
+    other_x=1.35 if x<.5 else -1.35
+    if other in ("friend","bully","boss","robot") and "facing" not in meta:
         hero_facing="right" if other_x>x else "left"
     character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose),hero_facing)
     other=meta.get("other_character","none")
-    if other in ("friend","bully","boss"):
-        outfit=(.08,.55,.45) if other=="friend" else ((.68,.10,.14) if other=="bully" else (.12,.14,.20))
+    if other in ("friend","bully","boss","robot"):
+        outfit=(.20,.32,.42) if other=="robot" else ((.08,.55,.45) if other=="friend" else ((.68,.10,.14) if other=="bully" else (.12,.14,.20)))
         other_pose=meta.get("other_pose","idle")
         other_facing=meta.get("other_facing","left" if other_x>x else "right")
         character(other.title(),other_x,outfit,(.95,.72,.16),other_pose,cfg.duration,meta.get("other_expression",other_pose),other_facing)
@@ -288,29 +336,52 @@ def main():
     bpy.ops.object.light_add(type="AREA",location=(-4,-5,8)); key=bpy.context.object; key.data.energy=1650; key.data.shape="DISK"; key.data.size=7; look_at(key,(0,0,1.5))
     bpy.ops.object.light_add(type="AREA",location=(4,1,5)); rim=bpy.context.object; rim.data.energy=1100; rim.data.color=(.18,.42,1); rim.data.size=5; look_at(rim,(0,0,1.5))
     camera_angle=str(meta.get("camera_angle","three_quarter")).lower()
-    camera_location={"front":(0,-15.5,5),"three_quarter":(-5.5,-14.5,5.4),"side":(-10.5,-10.5,4.8),"over_shoulder":(-3.8,-12.5,4.1)}.get(camera_angle,(0,-15.5,5))
-    bpy.ops.object.camera_add(location=camera_location); camera=bpy.context.object
-    camera.data.lens={"closeup":58,"medium":48}.get(meta.get("camera"),42)
-    look_at(camera,(0,.7,1.55)); bpy.context.scene.camera=camera
+    two_shot=other in ("friend","bully","boss","robot")
+    shot=str(meta.get("camera","medium")).lower()
+    # Portrait framing is composed intentionally, not a landscape crop.
+    # Wider two-shots keep both avatars in frame; close-ups favor the active speaker.
+    distance=12.0 if two_shot or shot=="wide" else (10.5 if shot=="closeup" else 12.0)
+    lens=35 if two_shot or shot=="wide" else (52 if shot=="closeup" else 44)
+    camera_offsets={
+        "front":(0,-distance,4.9),
+        "three_quarter":(-distance*.24,-distance,5.15),
+        "side":(-distance*.58,-distance*.72,4.8),
+        "over_shoulder":(-distance*.20,-distance*.88,4.35),
+    }
+    ox,oy,oz=camera_offsets.get(camera_angle,camera_offsets["three_quarter"])
+    bpy.ops.object.camera_add(location=(ox,oy,oz)); camera=bpy.context.object
+    camera.data.lens=lens
+    camera.data.sensor_fit="VERTICAL"
+    camera.data.lens= lens
+    look_at(camera,(0,.65,1.55)); bpy.context.scene.camera=camera
     end=max(2,int(cfg.duration*24))
     camera.keyframe_insert(data_path="location",frame=1)
     camera.data.keyframe_insert(data_path="lens",frame=1)
-    camera.location.x+=.55 if meta.get("camera","wide")=="wide" else .22
-    camera.location.y+=.65
-    camera.data.lens+=5 if meta.get("camera","wide")=="closeup" else 2
+    move=str(meta.get("camera_move","push_in")).lower()
+    if move=="track":
+        camera.location.x+=.85
+        camera.location.y+=.45
+    elif move=="orbit":
+        camera.location.x+=1.15
+        camera.location.y+=.25
+    elif move=="pull_back":
+        camera.location.y-=1.0
+    else:
+        camera.location.y+=.8
+        camera.data.lens+=4 if shot=="closeup" else 1.5
     camera.keyframe_insert(data_path="location",frame=end)
     camera.data.keyframe_insert(data_path="lens",frame=end)
     caption=str(meta.get("caption","")).strip()[:48]
     if caption:
         # Camera-parented title card stays in the lower safe area instead of crossing the characters.
         panelmat=mat("Caption panel",(.012,.018,.03),roughness=.9)
-        panel=cube("Caption backing",(0,0,0),(6.6,.66,.06),panelmat,.08)
+        panel=cube("Caption backing",(0,0,0),(3.9,.46,.06),panelmat,.06)
         panel.parent=camera; panel.location=(0,-0.98,-8.2); panel.rotation_euler=(0,0,0)
         textmat=mat("3D caption",(1,.78,.12),emission=1)
         bpy.ops.object.text_add()
         label=bpy.context.object; label.name="3D scene caption"; label.data.body=caption.upper()
-        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.20
-        label.data.extrude=.006; label.data.materials.append(textmat)
+        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.12
+        label.data.extrude=.003; label.data.materials.append(textmat)
         label.parent=camera; label.location=(0,-0.98,-8.12); label.rotation_euler=(0,0,0)
     if meta.get("fx") in ("energy_aura","sparks"):
         glow=mat("Power effect",(.12,.55,1),emission=3)
@@ -318,8 +389,12 @@ def main():
             a=math.tau*i/12; orb=sphere("Floating energy orb",(x+math.cos(a)*1.2,-.55,1.8+math.sin(a)*1.2),(.075,)*3,glow)
             orb.keyframe_insert(data_path="location",frame=1); orb.location.z+=.35; orb.keyframe_insert(data_path="location",frame=end)
     s=bpy.context.scene; s.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version>=(4,2,0) else "BLENDER_EEVEE"
-    s.render.resolution_x=1280; s.render.resolution_y=720; s.render.resolution_percentage=100; s.render.fps=24
+    s.render.resolution_x=1080; s.render.resolution_y=1920; s.render.resolution_percentage=max(25,min(100,int(os.getenv("BLENDER_RENDER_SCALE","100")))); s.render.fps=24
+    # EEVEE temporal samples are the dominant cost on software-rendered CI runners.
+    if hasattr(s,"eevee") and hasattr(s.eevee,"taa_render_samples"):
+        s.eevee.taa_render_samples=max(1,int(os.getenv("BLENDER_EEVEE_SAMPLES","64")))
     s.frame_start=1; s.frame_end=max(48,end)
+    s.render.pixel_aspect_x=1; s.render.pixel_aspect_y=1
     # Smooth motion between authored keys; no abrupt linear camera or limb snaps.
     for obj in bpy.data.objects:
         if obj.animation_data and obj.animation_data.action:
