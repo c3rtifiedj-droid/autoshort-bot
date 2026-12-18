@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render fully 3D story shots with Blender and mux existing voiceovers."""
 from __future__ import annotations
-import json, os, shutil, subprocess
+import json, os, random, shutil, subprocess
 from pathlib import Path
 
 def _run(command: list[str]) -> None:
@@ -34,7 +34,22 @@ def build_full_video_3d(audios: list[Path],scenes: list[dict],final_path: Path=P
         _require_file(clip,"Muxed scene"); raw.unlink(missing_ok=True); clips.append(clip)
     concat=(work/"concat_3d.txt").resolve(); concat.write_text("".join(f"file '{c.as_posix()}'\n" for c in clips),encoding="utf-8")
     final=final_path.resolve(); final.parent.mkdir(parents=True,exist_ok=True)
-    _run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),"-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",str(final)])
+    music_override=os.getenv("BACKGROUND_MUSIC","").strip()
+    music_candidates=[Path(music_override)] if music_override else [
+        Path(__file__).with_name(name) for name in
+        ("bg_music.mp3.mp3","bg_music2.mp3.mp3","bg_music3.mp3.mp3","bg_music4.mp3.mp3")
+    ]
+    music=next((candidate.resolve() for candidate in music_candidates if candidate.is_file() and candidate.stat().st_size>10000),None)
+    if music:
+        print(f"[3d] Mixing background music: {music.name}",flush=True)
+        _run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),
+              "-stream_loop","-1","-i",str(music),
+              "-filter_complex","[1:a]volume=0.14[music];[0:a][music]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[audio]",
+              "-map","0:v:0","-map","[audio]","-c:v","libx264","-preset","veryfast","-crf","20",
+              "-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(final)])
+    else:
+        print("[3d] No background music asset found; keeping narration-only audio.",flush=True)
+        _run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),"-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",str(final)])
     _require_file(final,"Final 3D video")
     probe=subprocess.run([ffprobe,"-v","error","-show_entries","stream=codec_type","-of","json",str(final)],capture_output=True,text=True,check=True)
     types={s.get("codec_type") for s in json.loads(probe.stdout).get("streams",[])}
