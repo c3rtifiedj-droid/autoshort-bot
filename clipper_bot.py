@@ -16,7 +16,10 @@ from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-NUM_CLIPS = int(os.getenv("NUM_CLIPS", "3"))
+try:
+    NUM_CLIPS = max(1, min(5, int(os.getenv("NUM_CLIPS", "3"))))
+except ValueError:
+    NUM_CLIPS = 3
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 
 GOOGLE_BASE = "https://" + "www." + "googleapis" + ".com"
@@ -102,14 +105,51 @@ Rules:
         raise ValueError("Gemini returned no valid clip timestamps.")
     return clips[:num_clips]
 
+def probe_duration(video_path: Path) -> float:
+    raw = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", str(video_path),
+    ], text=True)
+    return float(raw.strip())
+
+
+def validate_clips(clips: list[dict], source_duration: float) -> list[dict]:
+    validated = []
+    previous_end = -1.0
+    for index, clip in enumerate(clips, start=1):
+        if not isinstance(clip, dict):
+            raise ValueError(f"Gemini clip {index} is not an object.")
+        try:
+            start = float(clip["start_sec"])
+            end = float(clip["end_sec"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Gemini clip {index} has invalid timestamps.") from exc
+        duration = end - start
+        if start < 0 or end <= start or end > source_duration + 0.1:
+            raise ValueError(f"Gemini clip {index} is outside the source video's duration.")
+        if not 28.0 <= duration <= 55.0:
+            raise ValueError(f"Gemini clip {index} must be 28–55 seconds; got {duration:.1f}.")
+        if start < previous_end:
+            raise ValueError(f"Gemini clip {index} overlaps the previous clip.")
+        clip["start_sec"] = start
+        clip["end_sec"] = end
+        previous_end = end
+        validated.append(clip)
+    if not validated:
+        raise ValueError("Gemini did not return any valid clips.")
+    return validated
+
+
 def render_vertical_clip(source_mp4: Path, clip: dict, index: int) -> Path:
     start = float(clip["start_sec"])
     end = float(clip["end_sec"])
-    dur = max(15.0, min(58.0, end - start))
+    dur = end - start
+    if not 28.0 <= dur <= 55.0:
+        raise ValueError(f"Clip duration must be 28–55 seconds; got {dur:.1f}.")
     out_clip = WORK / f"short_{index + 1}.mp4"
 
-    # Blurred background fill + sharp centered video + bold top hook text
-    hook = re.sub(r"[^A-Za-z0-9 ?!'-]", "", str(clip.get("hook_banner", "WATCH TILL THE END")).upper())[:32]
+    # Blurred background fill + sharp centered video + bold top hook text.
+    hook = re.sub(r"[^A-Za-z0-9 ?!'-]", "", str(clip.get("hook_banner", "WATCH TILL THE END")).upper())[:32].replace(chr(39), "")
     vf = (
         f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
         f"crop={WIDTH}:{HEIGHT},boxblur=25:5[bg];"
@@ -119,19 +159,26 @@ def render_vertical_clip(source_mp4: Path, clip: dict, index: int) -> Path:
         f"x=(w-text_w)/2:y=190,format=yuv420p"
     )
 
-    log(f"Cutting & framing clip {index + 1} ({start:.1f}s -> {start + dur:.1f}s)...")
+    log(f"Cutting & framing clip {index + 1} ({start:.1f}s -> {end:.1f}s)...")
     run([
-        "ffmpeg", "-y",
-        "-ss", f"{start:.2f}",
-        "-t", f"{dur:.2f}",
-        "-i", str(source_mp4),
-        "-filter_complex", vf,
+        "ffmpeg", "-y", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}",
+        "-i", str(source_mp4), "-filter_complex", vf,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-        "-c:a", "aac", "-b:a", "192k",
-        "-movflags", "+faststart",
+        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
         str(out_clip),
     ])
+    probe = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height",
+        "-of", "json", str(out_clip),
+    ], text=True)
+    streams = json.loads(probe).get("streams", [])
+    video = next((item for item in streams if item.get("codec_type") == "video"), None)
+    if not video or video.get("width") != WIDTH or video.get("height") != HEIGHT:
+        raise RuntimeError(f"Rendered Short has invalid vertical dimensions: {streams}")
+    if not any(item.get("codec_type") == "audio" for item in streams):
+        raise RuntimeError("Rendered Short is missing its audio stream.")
     return out_clip
+
 
 def upload_short(video_file: Path, clip: dict) -> str:
     refresh_token = os.getenv("YT_SHORTS_REFRESH_TOKEN") or os.environ["YT_REFRESH_TOKEN"]
@@ -182,9 +229,12 @@ def main() -> None:
 
     mp4 = download_source(source)
     clips = find_viral_clips(mp4, NUM_CLIPS)
+    clips = validate_clips(clips, probe_duration(mp4))
     for idx, clip in enumerate(clips):
         short_mp4 = render_vertical_clip(mp4, clip, idx)
-        if os.getenv("SKIP_UPLOAD") != "1":
+        if os.getenv("SKIP_UPLOAD", "1") != "1":
+            if os.getenv("POSTING_PAUSED", "true").strip().lower() in {"1", "true", "yes", "on"}:
+                raise RuntimeError("Short uploads are paused by POSTING_PAUSED.")
             upload_short(short_mp4, clip)
 
 if __name__ == "__main__":

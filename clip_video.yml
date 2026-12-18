@@ -11,6 +11,11 @@ on:
         required: false
         default: '3'
         type: string
+      upload_shorts:
+        description: 'Upload extracted Shorts (disabled by default)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   clip-and-post:
@@ -23,8 +28,9 @@ jobs:
       - name: Install FFmpeg, yt-dlp, and Python packages
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
           pip install google-genai yt-dlp google-api-python-client google-auth
-      - name: Extract Clips and Post Shorts
+      - name: Extract clips (preview by default)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -33,4 +39,14 @@ jobs:
           YT_SHORTS_REFRESH_TOKEN: ${{ secrets.YT_SHORTS_REFRESH_TOKEN }}
           VIDEO_SOURCE: ${{ inputs.video_url }}
           NUM_CLIPS: ${{ inputs.num_clips }}
+          SKIP_UPLOAD: ${{ inputs.upload_shorts && '0' || '1' }}
+          POSTING_PAUSED: ${{ vars.POSTING_PAUSED || 'true' }}
         run: python clipper_bot.py
+      - name: Save extracted clips
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: extracted-short-clips
+          path: work_clips/*.mp4
+          if-no-files-found: ignore
+          retention-days: 3

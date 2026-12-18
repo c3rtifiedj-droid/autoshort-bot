@@ -25,7 +25,7 @@ from googleapiclient.http import MediaFileUpload
 from PIL import Image, ImageDraw, ImageFont
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-VOICE = "en-US-AndrewNeural"
+VOICE = os.getenv("TTS_VOICE", "en-US-ChristopherNeural")
 
 WIDTH, HEIGHT, FPS = 1280, 720, 24
 NUM_SCENES = 48
@@ -41,7 +41,7 @@ FINAL = Path("final.mp4")
 THUMB_PATH = WORK / "thumbnail.jpg"
 
 IMAGE_STYLE = (
-    "flat 2D vector cartoon background art, minimalist geometric shapes, clean solid colors with subtle cel shading, "
+    "stylized 3D block-world game environment, chunky modeled props, tactile materials, cinematic game lighting, "
     "modern indie YouTube storytime animation style, dramatic moody lighting, empty floor and stage space in the foreground, "
     "no people, no characters, no text, no watermark, 16:9 widescreen"
 )
@@ -71,19 +71,39 @@ def save_history(title: str) -> None:
 
 def generate_plan(past_topics: list[str]) -> dict:
     avoid = "\n".join(f"- {t}" for t in past_topics[-40:]) or "- None yet"
+    story_formats = [
+        "a mystery where a small clue exposes a much bigger secret",
+        "a high-pressure rescue where every choice costs something",
+        "a clever underdog competition with a surprising rule change",
+        "a friendship conflict caused by a believable misunderstanding",
+        "a contained survival challenge with a strange but consistent rule",
+        "a funny plan that spirals into a heartfelt consequence",
+        "a heist or retrieval mission with a clever non-violent twist",
+        "a time-loop puzzle where the hero learns from each failed attempt",
+        "a creature or robot encounter that changes the hero's priorities",
+        "a public embarrassment that turns into an unexpected act of courage",
+    ]
+    story_format = random.choice(story_formats)
     prompt = f"""
 You are the showrunner and animation director for a cinematic 3D block-world 'What If' YouTube channel with expressive Roblox-inspired characters and fully modeled environments.
-Create an original, fast-paced, emotionally gripping 2nd-person ('you') story where an ordinary teenager suddenly wakes up with an impossible power or ability in real life.
+Create an original, fast-paced, emotionally gripping 2nd-person ('you') story. Use this narrative format: {story_format}. The premise may be strange, funny, mysterious, emotional, or adventurous; it does not need to involve a superpower.
 
 Do NOT repeat any of these past topics:
 {avoid}
 
 Story & pacing rules:
-1. Hook immediately in Scene 1 with a vivid, relatable problem (working at your family's struggling diner/shop, getting humiliated at school, hiding a secret debt).
-2. Trigger the power through a sudden high-stakes near-miss or crisis.
-3. Show 3 escalating trials: testing the power in secret with your best friend, a public rematch against a bully/rival, and a high-stakes final showdown.
-4. Mix punchy narration with sharp, funny, or tense back-and-forth dialogue.
-5. Break the story into EXACTLY {NUM_SCENES} fast-paced shots (12-18 words per shot so every cut happens every 3-4 seconds).
+1. Hook immediately with a specific visual problem, surprising event, or urgent question.
+2. Establish what the hero wants, what blocks them, and the simple rule that drives the premise.
+3. Build cause and effect across the episode: each action must change the situation and force a new choice.
+4. Escalate naturally toward one clear climax, then deliver a satisfying payoff or clever twist.
+5. Give the hero a believable emotional change; do not force a bully, superpower, fight, or showdown into every story.
+6. Mix punchy narration with short, character-specific dialogue and occasional humor.
+7. Break the story into EXACTLY {NUM_SCENES} distinct fast-paced shots (12-18 words per shot). Never repeat or pad a scene.
+8. Give every scene a clear action that changes the situation; avoid static talking poses and generic filler.
+9. Vary camera angle and character facing: characters should look at who/what they interact with, not the camera by default.
+10. Give the hero, friend, and rival distinct clothing, hair, colors, and accessories; maintain continuity.
+11. Use specific physical actions (grab, turn, duck, point, sprint, open, stumble) and meaningful reactions.
+12. Include short quoted character dialogue naturally inside narration; do not make every line sound like a narrator explaining events.
 
 Return ONLY valid JSON with this exact schema:
 {{
@@ -98,10 +118,14 @@ Return ONLY valid JSON with this exact schema:
       "caption": "SHORT 4-6 WORD PUNCHY SUBTITLE",
       "bg_prompt": "Describe a fully modeled 3D environment and its physical props (e.g. neon diner interior with booths and counters, rainy city street with buildings, detailed school hallway with lockers). No flat illustration or image backdrop.",
       "pose": "walking | running | talking | shocked | punching | sitting | power_up",
+      "expression": "happy | angry | shocked | determined | scared | talking",
       "x_pos": "left | center | right",
+      "facing": "camera | left | right | away | three_quarter",
+      "camera_angle": "front | three_quarter | side | over_shoulder",
       "camera": "wide | medium | closeup",
       "other_character": "none | friend | bully | boss",
-      "other_pose": "idle | laughing | shocked | knocked_back | talking",
+      "other_pose": "idle | laughing | walking | running | shocked | knocked_back | talking",
+      "other_expression": "happy | angry | shocked | determined | scared | talking",
       "fx": "none | rain | energy_aura | speed_lines | sparks"
     }}
   ]
@@ -126,12 +150,38 @@ Return ONLY valid JSON with this exact schema:
     if resp is None:
         raise RuntimeError("All Gemini models temporarily unavailable after retries.")
 
-    data = json.loads(resp.text)
-    scenes = data.get("scenes", [])[:NUM_SCENES]
-    if not scenes:
-        raise RuntimeError("Gemini returned an empty scenes list.")
-    while len(scenes) < NUM_SCENES:
-        scenes.append(scenes[-1].copy())
+    try:
+        data = json.loads(resp.text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Gemini returned invalid story JSON; refusing to render a corrupted plan.") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError("Gemini story plan must be a JSON object.")
+    scenes = data.get("scenes")
+    if not isinstance(scenes, list) or len(scenes) != NUM_SCENES:
+        actual = len(scenes) if isinstance(scenes, list) else "not a list"
+        raise RuntimeError(
+            f"Gemini must return exactly {NUM_SCENES} scenes; got {actual}. "
+            "Refusing to duplicate the last scene or silently pad the story."
+        )
+    required = ("narration", "caption", "bg_prompt", "pose")
+    seen_lines = set()
+    for index, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            raise RuntimeError(f"Scene {index} is not a JSON object.")
+        missing = [key for key in required if not str(scene.get(key, "")).strip()]
+        if missing:
+            raise RuntimeError(f"Scene {index} is missing required fields: {', '.join(missing)}.")
+        line = re.sub(r"\\s+", " ", str(scene["narration"]).casefold()).strip()
+        if line in seen_lines:
+            raise RuntimeError(f"Scene {index} repeats an earlier narration line.")
+        seen_lines.add(line)
+        if scene.get("facing") not in {"camera","left","right","away","three_quarter"}:
+            scene["facing"] = "three_quarter"
+        if scene.get("camera_angle") not in {"front","three_quarter","side","over_shoulder"}:
+            scene["camera_angle"] = "three_quarter"
+    for key in ("title", "description", "thumbnail_text"):
+        if not str(data.get(key, "")).strip():
+            raise RuntimeError(f"Gemini story plan is missing {key!r}.")
     data["scenes"] = scenes
     return data
 
@@ -248,7 +298,7 @@ async def _tts_async(scenes: list[dict]) -> list[Path]:
     for i, s in enumerate(scenes):
         mp3 = WORK / f"voice_{i}.mp3"
         text = (s.get("narration") or "...").strip()
-        comm = edge_tts.Communicate(text, VOICE, rate="+6%")
+        comm = edge_tts.Communicate(text, VOICE, rate=os.getenv("TTS_RATE", "-4%"), pitch=os.getenv("TTS_PITCH", "+0Hz"))
         await comm.save(str(mp3))
         paths.append(mp3)
     return paths
@@ -545,7 +595,7 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
         raise RuntimeError(f"FFmpeg failed encoding {clip_out}")
 
 def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) -> None:
-    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+    if os.getenv("RENDER_ENGINE", "blender3d").lower() == "blender3d":
         from blender_renderer import build_full_video_3d
         build_full_video_3d(audios, scenes, FINAL)
         return
@@ -573,7 +623,7 @@ def make_thumbnail(hook_text: str, scene_desc: str, out_path: Path) -> None:
         "no text, no letters, no watermarks, 16:9 widescreen"
     )
     raw_bg = WORK / "thumb_bg.jpg"
-    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+    if os.getenv("RENDER_ENGINE", "blender3d").lower() == "blender3d":
         # Reuse an actual rendered 3D frame; no generated 2D scenery is needed.
         run(["ffmpeg", "-y", "-ss", "00:00:05", "-i", str(FINAL), "-frames:v", "1", str(raw_bg)])
         img = Image.open(raw_bg).convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
@@ -687,7 +737,7 @@ def main() -> None:
     log(f"Title: {plan['title']} | Thumbnail Hook: {plan.get('thumbnail_text')}")
 
     # Blender builds the sets itself, so skip unused 2D scene-image generation.
-    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+    if os.getenv("RENDER_ENGINE", "blender3d").lower() == "blender3d":
         bgs = []
     else:
         bgs = generate_all_backgrounds(plan["scenes"])

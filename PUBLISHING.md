@@ -55,10 +55,15 @@ an upload.
 
 ## Current renderer status
 
-This hardening change intentionally keeps the existing renderer and uploader intact.
-The current `bot.py` still renders the existing 2D stickman format. The agreed Roblox-style
-3D/Blender animation backend and hosted AI-video provider adapters are a separate next
-implementation stage; this change does not pretend that conversion is already complete.
+The production path in `bot.py` now defaults to the procedural Blender 3D renderer. The
+legacy 2D renderer remains available only when explicitly selected with `RENDER_ENGINE=2d`.
+The production workflow installs Blender and sets the 3D environment explicitly. The
+Blender preview workflow is separate from publishing and does not upload to YouTube.
+
+The renderer now has pivot-based block-character movement, role-specific visual identities,
+variable facing and camera angles, story-plan validation, configurable neural narration,
+and low-volume background music mixing. It remains procedural 3D animation; hosted
+AI text-to-video providers are not yet integrated into the production pipeline.
 
 ## Reliability note
 
