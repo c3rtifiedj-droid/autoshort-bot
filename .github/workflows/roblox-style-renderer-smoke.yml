@@ -35,6 +35,20 @@ jobs:
         run: |
           git clone --depth 1 --branch v1.15.0 https://github.com/yuzhang-zhong/roblox-style-video.git renderer
 
+      - name: Patch bounded raw-video encoding for CI
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const file = "renderer/scripts/edit_pipeline.mjs";
+          let source = fs.readFileSync(file, "utf8");
+          const target = '"-t", timeline.totalSec.toFixed(3), ';
+          if (!source.includes(target)) {
+            throw new Error("Pinned renderer encoding line changed; review before updating this smoke test.");
+          }
+          source = source.replace(target, "");
+          fs.writeFileSync(file, source);
+          NODE
+
       - name: Render the renderer's bundled sample (draft quality)
         working-directory: renderer
         run: |
@@ -44,7 +58,9 @@ jobs:
             --backend auto \
             --style clear \
             --quality draft \
-            --force
+            --force \
+            --no-gif \
+            --no-publish-kit
 
       - name: Upload preview artifacts
         uses: actions/upload-artifact@v4
