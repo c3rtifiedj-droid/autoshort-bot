@@ -98,3 +98,10 @@ Do not silently truncate, summarize, or rewrite the canonical master prompt for 
 - The default CogVideoX-2B limit is 226 tokens. Prompts over the limit raise an error before inference; the helper never clips or rewrites text.
 - The helper does not install packages, download tokenizer/model files, or activate a backend. A future adapter must load the exact tokenizer for the selected model revision and run this check on the complete composed prompt before any GPU work.
 - Unit tests use a fake tokenizer to verify the boundary and fail-closed behavior. They validate the guard logic, not the actual CogVideoX tokenizer count. The exact canonical prompt token count remains unmeasured until the official tokenizer is available locally.
+
+### Final-video metadata validator
+
+- `scripts/validate_short_video.py` validates FFprobe-style metadata without importing FFmpeg bindings or installing dependencies.
+- It rejects missing video streams, invalid dimensions, landscape output, and durations outside the 9–15 second acceptance target.
+- The helper is metadata-only: the eventual preview pipeline must still decode/sample frames and visually inspect the actual 9:16 crop to catch black frames, missing action, or clipped characters.
+- Unit tests cover valid portrait output and each metadata failure case. These tests do not claim that any AI-generated clip has passed visual acceptance.
