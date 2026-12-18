@@ -74,10 +74,8 @@ Do not invent new character designs, costumes, props, plot events, or camera beh
     return load_master_prompt() + story_block
 
 
-def compose_episode_scene_prompts(
-    episode: dict[str, Any],
-) -> list[str]:
-    """Return one prompt per scene, all sharing the same invariant master prefix."""
+def compose_episode_scene_prompts(episode: dict[str, Any]) -> list[str]:
+    """Compose prompts from the canonical, explicit scene schema."""
     scenes = episode.get("scenes")
     if not isinstance(scenes, list) or not scenes:
         raise ValueError("Episode must contain a non-empty scenes list.")
@@ -98,4 +96,61 @@ def compose_episode_scene_prompts(
             camera=scene.get("camera", ""),
             continuity=scene.get("continuity", ""),
         ))
+    return prompts
+
+
+def compose_legacy_episode_scene_prompts(episode: dict[str, Any]) -> list[str]:
+    """Adapt the bot's existing shot-list schema without dropping its direction."""
+    scenes = episode.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        raise ValueError("Episode must contain a non-empty scenes list.")
+
+    title = str(episode.get("title", "")).strip()
+    premise = str(episode.get("premise", "")).strip()
+    bible = str(episode.get("character_bible", "")).strip()
+    if not title or not premise or not bible:
+        raise ValueError("Episode title, premise, and character_bible are required.")
+
+    prompts = []
+    previous = "Opening shot; establish the location and character positions."
+    for number, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"Scene {number} must be an object.")
+        narration = str(scene.get("narration", "")).strip()
+        bg = str(scene.get("bg_prompt", "")).strip()
+        if not narration or not bg:
+            raise ValueError(f"Scene {number} requires narration and bg_prompt.")
+
+        pose = str(scene.get("pose", "talking")).replace("_", " ")
+        expression = str(scene.get("expression", "talking")).replace("_", " ")
+        other = str(scene.get("other_character", "none")).replace("_", " ")
+        other_pose = str(scene.get("other_pose", "idle")).replace("_", " ")
+        action = f"Main character: {narration} Perform a {pose} action. "
+        if other.lower() != "none":
+            action += f"{other} character performs {other_pose}. "
+        camera = (
+            f"{scene.get('camera', 'medium')} shot, "
+            f"{scene.get('camera_angle', 'three_quarter')} angle, "
+            f"{scene.get('camera_move', 'track')} camera movement."
+        )
+        continuity = (
+            f"Shot {number} of {len(scenes)}. Main character screen position: "
+            f"{scene.get('x_pos', 'center')}; facing: {scene.get('facing', 'three_quarter')}; "
+            f"other character: {other}. Previous shot context: {previous}"
+        )
+        prompts.append(compose_scene_prompt(
+            episode_title=title,
+            premise=premise,
+            character_bible=bible,
+            location=bg,
+            scene_action=action,
+            emotional_beat=f"Main character expression: {expression}.",
+            camera=camera,
+            continuity=continuity,
+        ))
+        previous = (
+            f"Continue from shot {number}: retain the same character designs, "
+            f"props, location geography, and screen direction unless the next shot "
+            f"explicitly changes them."
+        )
     return prompts
