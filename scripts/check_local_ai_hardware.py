@@ -29,6 +29,8 @@ def main() -> int:
         "python": sys.version.split()[0],
         "cpu_architecture": platform.machine(),
         "system_ram_gb": None,
+        "available_ram_gb": None,
+        "cogvideox_preflight": "NOT_CHECKED",
         "nvidia_smi_available": shutil.which("nvidia-smi") is not None,
         "nvidia_smi": None,
         "torch_available": False,
@@ -47,6 +49,16 @@ def main() -> int:
                 report["system_ram_gb"] = float(output)
             except ValueError:
                 report["system_ram_gb"] = output
+
+        code, output = command_output([
+            "powershell", "-NoProfile", "-Command",
+            "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 2)"
+        ])
+        if code == 0:
+            try:
+                report["available_ram_gb"] = float(output)
+            except ValueError:
+                report["available_ram_gb"] = output
 
     code, output = command_output([
         "nvidia-smi",
@@ -75,6 +87,18 @@ def main() -> int:
     except OSError as exc:
         report["disk_error"] = str(exc)
 
+    # Conservative project gate, not a vendor-published minimum: require 8 GB
+    # available system RAM and 40 GB free disk before attempting model setup.
+    available_ram = report.get("available_ram_gb")
+    free_disk = report.get("free_disk_gb")
+    if isinstance(available_ram, (int, float)) and isinstance(free_disk, (int, float)):
+        if available_ram >= 8 and free_disk >= 40 and report["nvidia_smi_available"]:
+            report["cogvideox_preflight"] = "READY_FOR_ISOLATED_SETUP_ONLY"
+        else:
+            report["cogvideox_preflight"] = "HOLD_FOR_MORE_HEADROOM"
+    else:
+        report["cogvideox_preflight"] = "INCOMPLETE_DIAGNOSTIC"
+
     print(json.dumps(report, indent=2))
     if not report["nvidia_smi_available"]:
         print("RESULT: NVIDIA driver tools not found; GPU runner is not ready.")
@@ -82,7 +106,8 @@ def main() -> int:
     if report["torch_available"] and not report["cuda_available"]:
         print("RESULT: PyTorch is installed but CUDA is unavailable.")
         return 1
-    print("RESULT: Diagnostic completed. This is not yet a model-generation test.")
+    print("RESULT: Diagnostic completed. Preflight: " + str(report["cogvideox_preflight"]) + ".")
+    print("This is not a model installation or generation test.")
     return 0
 
 
