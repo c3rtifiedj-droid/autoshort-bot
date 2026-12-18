@@ -1,0 +1,77 @@
+name: OpenCode Runner Diagnostics
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/opencode-runner-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-runner:
+    # Safe diagnostics only; no video generation or publishing.
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 5
+    steps:
+      - name: Check OpenCode, skills, Node.js, and FFmpeg
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          $report = @()
+
+          $opencode = Get-Command opencode -ErrorAction SilentlyContinue
+          if ($opencode) {
+            $version = (& opencode --version 2>&1 | Select-Object -First 1)
+            $report += "OpenCode CLI: FOUND ($version)"
+          } else {
+            $report += "OpenCode CLI: NOT FOUND on the runner PATH"
+          }
+
+          $roots = @(
+            (Join-Path $env:USERPROFILE ".config/opencode/skills"),
+            (Join-Path $env:USERPROFILE ".agents/skills"),
+            (Join-Path $env:USERPROFILE ".claude/skills"),
+            (Join-Path $env:GITHUB_WORKSPACE ".opencode/skills"),
+            (Join-Path $env:GITHUB_WORKSPACE ".agents/skills"),
+            (Join-Path $env:GITHUB_WORKSPACE ".claude/skills")
+          )
+
+          foreach ($skill in @("stick-figure", "make-town-video")) {
+            $found = $false
+            foreach ($root in $roots) {
+              $candidate = Join-Path (Join-Path $root $skill) "SKILL.md"
+              if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                $found = $true
+                break
+              }
+            }
+            if ($found) {
+              $report += "$skill skill: FOUND"
+            } else {
+              $report += "$skill skill: NOT FOUND in standard skill locations for the runner account"
+            }
+          }
+
+          foreach ($tool in @("node", "ffmpeg")) {
+            $command = Get-Command $tool -ErrorAction SilentlyContinue
+            if ($command) {
+              if ($tool -eq "node") {
+                $version = (& node --version 2>&1 | Select-Object -First 1)
+              } else {
+                $version = (& ffmpeg -version 2>&1 | Select-Object -First 1)
+              }
+              $report += ($tool + ": FOUND (" + $version + ")")
+            } else {
+              $report += ($tool + ": NOT FOUND on the runner PATH")
+            }
+          }
+
+          $report | ForEach-Object { Write-Host $_ }
+          $report | ForEach-Object { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("- " + $_) }
+          if (-not $opencode) {
+            Write-Error "OpenCode must be available to the runner before automation can start."
+            exit 1
+          }
