@@ -11,20 +11,20 @@ The experimental shortlist is:
 2. **CogVideoX-2B** — open weights and scriptable Diffusers inference. The model card reports low-memory configurations from about 4 GB VRAM (and about 3.6 GB with INT8/TorchAO), but those figures rely on memory-saving options and are not a guarantee on every GPU. The official model card notes that its memory tests were not performed on the user's exact hardware.
    - Model card: https://huggingface.co/zai-org/CogVideoX-2b
    - Diffusers guide: https://huggingface.co/docs/diffusers/main/training/cogvideox
-3. **Helios-Distilled** — official inference supports text-to-video and image-to-video. Its group-offloading example reports approximately 6 GB VRAM. This is an advanced 14B model and will be treated as experimental on an RTX 3050; generation speed and system-memory use must be measured before it is selected as a fallback.
+3. **Helios-Distilled** — official inference supports text-to-video and image-to-video, but the documented Diffusers group-offloading example is for a 14B Helios model and reports approximately 6 GB VRAM. That is the full capacity of this RTX 3050, with only about 5.6 GB free at the earlier check, so there is no safe VRAM margin. CPU group-offloading would also add substantial system-memory pressure; the official docs do not establish that this 16 GB PC can run it. **Not selected for this PC's first test.**
    - Official repository: https://github.com/PKU-YuanGroup/Helios
-   - Official low-VRAM example: https://github.com/PKU-YuanGroup/Helios-Page
+   - Diffusers memory example: https://huggingface.co/docs/diffusers/api/pipelines/helios
 
 ## Known hardware
 
 - NVIDIA GeForce RTX 3050
 - 6 GB dedicated VRAM (about 5.6 GB free at the time of the check)
 - 15.6 GB system RAM
-- About 2.5 GB system RAM available after a restart and with the user's usual apps closed
+- About 6.0–6.4 GB system RAM available after closing background apps (latest Windows check; this fluctuates)
 - 93.4 GB free on the 512 GB NVMe SSD
 - Windows page file: 11.5 GB allocated; about 436 MB in use at the time of the check
 
-This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. Although 15.6 GB RAM is installed, only about 2.5 GB was available during the check, so system memory is a significant constraint for model loading and CPU offloading. Do not start a model download or generation until memory headroom has been rechecked and a safe installation plan is confirmed. Run models one at a time; do not load multiple backends concurrently. The first test should be a very short, low-resolution clip. If a model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
+This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. The latest check showed about 6.0–6.4 GB available system RAM, but this remains a limited headroom for loading/offloading large models. FramePack requires at least 6 GB GPU memory and downloads more than 30 GB of model files; the 6 GB figure is a minimum, not proof of compatibility. Helios group offloading reports about 6 GB VRAM for a 14B model, leaving no practical VRAM margin on this 6 GB RTX 3050. Do not install either one as the first test. CogVideoX-2B Diffusers INT8 is the leading candidate for a cautious test: its model card lists starting VRAM around 3.6 GB with TorchAO INT8 and 4 GB for Diffusers FP16, but explicitly warns its memory measurements were not tested on this user's class of device. Its listed generation format is 6 seconds at 8 FPS and 720x480. The first test must remain isolated, short, and low-risk; verify exact disk footprint and dependency compatibility before downloading. Run only one backend at a time. If a model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
 
 ## Automation design
 
