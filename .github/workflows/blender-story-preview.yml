@@ -38,6 +38,8 @@ jobs:
           BLENDER_BIN: blender
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
+          BLENDER_RENDER_SCALE: "60"
+          BLENDER_EEVEE_SAMPLES: "8"
         run: |
           .venv/bin/python scripts/render_roblox_short_preview.py
 
