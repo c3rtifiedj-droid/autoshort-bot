@@ -33,7 +33,7 @@ From the repository root, run the Windows setup script:
 
 powershell -ExecutionPolicy Bypass -File .\scripts\setup-stick-figure.ps1 -Voice
 
-The script installs the JavaScript renderer dependencies, Chromium, and the free Kokoro voice and word-timing models (about 1 GB, once). It expects Node.js 18+, Python 3.9+, and FFmpeg to be installed first. The shared kit is stored at .opencode\kit; this skill's engine is at .opencode\skills\stick-figure\engine.
+The script installs the JavaScript renderer dependencies, Chromium, and the free Kokoro voice and word-timing models (about 1 GB, once). It expects Node.js 18+, Python 3.10+, and FFmpeg to be installed first. The shared kit is stored at .opencode\kit; this skill's engine is at .opencode\skills\stick-figure\engine.
 
 To render the included example after setup:
 
