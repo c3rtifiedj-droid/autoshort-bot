@@ -188,10 +188,25 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
             root.rotation_euler.z=angle; root.keyframe_insert(data_path="rotation_euler",frame=frame)
     return root
 
+def make_glowing_key():
+    """Place a clearly visible, luminous golden key on the hallway floor."""
+    gold=mat("Glowing golden key", (1.0, .58, .055), .35, .22, 3.5)
+    dark_gold=mat("Key teeth", (.95, .42, .025), .25, .3, 1.6)
+    bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=12, location=(-1.48, -.72, .20), major_radius=.23, minor_radius=.065, rotation=(math.pi/2, 0, 0))
+    ring=bpy.context.object; ring.name="Glowing key ring"; ring.data.materials.append(gold)
+    shaft=cube("Glowing key shaft",(-1.02,-.72,.20),(.72,.105,.105),gold,.035)
+    cube("Key tooth one",(-.82,-.72,.13),(.12,.11,.18),dark_gold,.02)
+    cube("Key tooth two",(-.62,-.72,.13),(.12,.11,.18),dark_gold,.02)
+    bpy.ops.object.light_add(type="POINT", location=(-1.05,-.82,.65))
+    glow=bpy.context.object; glow.name="Key golden glow"; glow.data.energy=38; glow.data.color=(1.0,.48,.08); glow.data.shadow_soft_size=.65
+
+
 def main():
     cfg=args_after_separator(); meta=json.loads(cfg.scene_json)
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     make_environment(meta.get("bg_prompt","city street at night"))
+    if meta.get("prop") == "glowing_key":
+        make_glowing_key()
     pose=str(meta.get("pose","talking")).lower(); x={"left":-2.4,"center":0.0,"right":2.4}.get(meta.get("x_pos"),0.0)
     character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose))
     other=meta.get("other_character","none")
