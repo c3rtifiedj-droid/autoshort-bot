@@ -20,7 +20,7 @@ The original instructions target Claude Code. This repository uses OpenCode, so 
 
 1. Place roblox-in-this-town-main(1).zip in the repository root.
 2. From PowerShell in the repository root, run: .\\scripts\\install-roblox-town-skill.ps1
-3. The script extracts the skill into .opencode/skills/roblox-in-this-town and changes Claude-specific metadata/instructions to OpenCode wording. Reference documents are preserved.
+3. The script extracts the skill into .opencode/skills/roblox-in-this-town and adjusts only the known install path. It deliberately preserves Claude-specific API/tool references rather than blindly renaming them; those must be mapped to the actual OpenCode MCP tools during toolkit setup. Reference documents are preserved.
 4. Restart/reload OpenCode or start a fresh session, then confirm it discovers the skill.
 
 ## Build order after installation
