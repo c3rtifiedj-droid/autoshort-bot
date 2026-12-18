@@ -29,11 +29,8 @@ try {
 
     $skillFile = Join-Path $destinationPath "SKILL.md"
     $skill = Get-Content -LiteralPath $skillFile -Raw
-    $skill = $skill.Replace("with Claude driving Roblox Studio over MCP", "with OpenCode driving Roblox Studio over MCP")
-    $skill = $skill.Replace("connected to Claude", "connected to OpenCode")
-    $skill = $skill.Replace("connected to Claude Code", "connected to OpenCode")
-    $skill = $skill.Replace("Claude Code", "OpenCode")
-    $skill = $skill.Replace("Claude", "OpenCode")
+    # Only rewrite the known skill-install path. Keep Claude-specific API/tool
+    # references intact so they can be deliberately mapped to OpenCode MCP tools.
     $skill = $skill.Replace("~/.claude/skills/roblox-in-this-town/", ".opencode/skills/roblox-in-this-town/")
     Set-Content -LiteralPath $skillFile -Value $skill -Encoding UTF8
 
