@@ -54,8 +54,8 @@ SCENES = [
         "bg_prompt": "Roblox school music room with stage, speakers, keyboard and tiny friendly robot",
         "pose": "talking", "expression": "shocked", "x_pos": "center",
         "facing": "left", "camera_angle": "over_shoulder", "camera": "closeup",
-        "camera_move": "push_in", "other_character": "friend",
-        "other_pose": "talking", "other_expression": "scared",
+        "camera_move": "push_in", "other_character": "robot",
+        "other_pose": "talking", "other_expression": "shocked",
         "other_facing": "right", "caption": "YOU ARE LATE",
     },
 ]
