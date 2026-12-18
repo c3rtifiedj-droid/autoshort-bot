@@ -39,7 +39,8 @@ def build_full_video_3d(audios: list[Path],scenes: list[dict],final_path: Path=P
         Path(__file__).with_name(name) for name in
         ("bg_music.mp3.mp3","bg_music2.mp3.mp3","bg_music3.mp3.mp3","bg_music4.mp3.mp3")
     ]
-    music=next((candidate.resolve() for candidate in music_candidates if candidate.is_file() and candidate.stat().st_size>10000),None)
+    available_music=[candidate.resolve() for candidate in music_candidates if candidate.is_file() and candidate.stat().st_size>10000]
+    music=available_music[0] if music_override and available_music else (random.choice(available_music) if available_music else None)
     if music:
         print(f"[3d] Mixing background music: {music.name}",flush=True)
         _run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),
