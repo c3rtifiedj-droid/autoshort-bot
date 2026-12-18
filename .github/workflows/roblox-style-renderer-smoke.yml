@@ -49,12 +49,12 @@ jobs:
           fs.writeFileSync(file, source);
           NODE
 
-      - name: Render acting-rich sample at standard cinematic quality
+      - name: Render natural-motion acceptance sample at standard cinematic quality
         working-directory: renderer
         run: |
           node scripts/render_preview.mjs \
-            --spec examples/subway-acting-versus-baseline/acting_rich_spec.json \
-            --out-dir out/acting-rich-standard \
+            --spec ../tests/renderer-natural-motion-spec.json \
+            --out-dir out/natural-motion-standard \
             --backend auto \
             --style cinematic \
             --quality standard \
@@ -65,7 +65,7 @@ jobs:
       - name: Upload preview artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: roblox-style-renderer-acting-rich-standard
+          name: roblox-style-renderer-natural-motion-standard
           path: |
             renderer/out/acting-rich-standard/
           if-no-files-found: error
