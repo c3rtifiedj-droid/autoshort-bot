@@ -15,28 +15,19 @@ in `America/New_York`. GitHub Actions applies the timezone's daylight-saving rul
 - The video must pass FFprobe checks for video and audio streams, minimum resolution,
   duration, and non-trivial file size. The thumbnail must exist and be non-trivial.
 - Duplicate normalized titles and identical video files are rejected.
-- `POSTING_PAUSED=true` in repository Actions variables is an emergency stop.
+- The scheduled workflow hard-codes `POSTING_PAUSED="true"`; changing a repository variable cannot resume uploads. Publishing stays locked until the workflow is deliberately changed and reviewed.
 - API credentials stay in GitHub Actions Secrets, never in source files.
 - The automatic clipper call is disabled in the story workflow. The separate
   `clip_video.yml` workflow remains available and is not counted as one of the
   three daily story uploads.
 
-## Required Actions secrets
+## Actions secrets
 
-Keep these configured under **Settings → Secrets and variables → Actions → Secrets**:
+- `GEMINI_API_KEY` is required by the scheduled preview job to generate its story plan.
+- YouTube credentials (`YT_CLIENT_ID`, `YT_CLIENT_SECRET`, and `YT_REFRESH_TOKEN`) are intentionally not passed to the hard-paused scheduled job. Do not expose them to that workflow unless publishing is explicitly approved and the workflow is deliberately redesigned and reviewed.
+- `CF_ACCOUNT_ID`, `CF_API_TOKEN`, and `HF_TOKEN` are not used by the current Blender 3D path and are not passed to the scheduled job.
 
-- `GEMINI_API_KEY`
-- `YT_CLIENT_ID`
-- `YT_CLIENT_SECRET`
-- `YT_REFRESH_TOKEN`
-
-Optional background-image providers:
-
-- `CF_ACCOUNT_ID` and `CF_API_TOKEN`
-- `HF_TOKEN`
-
-No secret is needed for the emergency pause. Add the repository Actions variable
-`POSTING_PAUSED` and set it to `true` to stop publishing, or `false` to resume.
+No secret is needed for the emergency pause. Publishing is currently hard-paused in `.github/workflows/main.yml`. Do not add or change a repository variable to resume it; any future publishing change must be deliberate, reviewed, and explicitly approved.
 
 ## Interrupted upload recovery
 

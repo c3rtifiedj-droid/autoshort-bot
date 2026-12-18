@@ -1,0 +1,26 @@
+name: Local AI video GPU hardware check
+
+on:
+  # Available after this workflow is merged into the repository's default branch.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-ai-video-hardware-check
+  cancel-in-progress: true
+
+jobs:
+  diagnose-local-gpu:
+    # This job intentionally targets only the owner's trusted Windows GPU runner.
+    # It never falls back to paid hosted compute.
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted project code
+        uses: actions/checkout@v4
+
+      - name: Run read-only GPU and system-memory diagnostic
+        shell: pwsh
+        run: python scripts/check_local_ai_hardware.py

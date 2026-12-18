@@ -66,5 +66,90 @@ class PublishGuardTests(unittest.TestCase):
         self.assertEqual(saved["published_history"][0]["video_id"], "youtube123")
 
 
+class SafeRunnerPreviewTests(unittest.TestCase):
+    def test_paused_run_renders_without_uploading_or_running_clipper(self):
+        from safe_runner import run_pipeline
+
+        class FakeBot:
+            FINAL = Path("final.mp4")
+            THUMB_PATH = Path("thumbnail.jpg")
+
+            def __init__(self):
+                self.upload_called = False
+                self.commands = []
+                self.logs = []
+
+            def upload_to_youtube(self, plan):
+                self.upload_called = True
+                return "unexpected"
+
+            def run(self, command):
+                self.commands.append(command)
+
+            def log(self, message):
+                self.logs.append(message)
+
+            def main(self):
+                self.upload_to_youtube({"title": "Preview story"})
+                self.run(["python", "clipper_bot.py", "final.mp4"])
+                self.run(["ffmpeg", "-version"])
+
+        class GuardMustNotRun:
+            def ensure_can_start(self):
+                raise AssertionError("Paused preview must not enter publishing guard.")
+
+        with patch.dict(os.environ, {"POSTING_PAUSED": "true"}):
+            bot = FakeBot()
+            run_pipeline(bot, GuardMustNotRun())
+
+        self.assertFalse(bot.upload_called)
+        self.assertEqual(bot.commands, [["ffmpeg", "-version"]])
+        self.assertTrue(any("review artifact" in item for item in bot.logs))
+
+    def test_unpaused_run_uses_publish_guard(self):
+        from safe_runner import run_pipeline
+
+        class FakeBot:
+            FINAL = Path("final.mp4")
+            THUMB_PATH = Path("thumbnail.jpg")
+
+            def __init__(self):
+                self.commands = []
+
+            def upload_to_youtube(self, plan):
+                return "video123"
+
+            def run(self, command):
+                self.commands.append(command)
+
+            def log(self, message):
+                pass
+
+            def main(self):
+                self.upload_to_youtube({"title": "Test story"})
+
+        class Guard:
+            def __init__(self):
+                self.events = []
+
+            def ensure_can_start(self):
+                self.events.append("check")
+
+            def reserve(self, title, video, thumb):
+                self.events.append(("reserve", title))
+
+            def mark_published(self, video_id):
+                self.events.append(("published", video_id))
+
+        with patch.dict(os.environ, {"POSTING_PAUSED": "false"}):
+            bot = FakeBot()
+            guard = Guard()
+            run_pipeline(bot, guard)
+
+        self.assertEqual(guard.events, [
+            "check", ("reserve", "Test story"), ("published", "video123")
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()

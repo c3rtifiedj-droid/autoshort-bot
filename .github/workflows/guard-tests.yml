@@ -13,6 +13,11 @@ on:
       - "BLENDER_3D.md"
       - "scripts/render_story_preview.py"
       - "scripts/render_roblox_short_preview.py"
+      - "scripts/compose_video_prompts.py"
+      - "scripts/check_local_ai_hardware.py"
+      - "scripts/measure_cogvideox_master_prompt.py"
+      - "prompts/**"
+      - "LOCAL_AI_VIDEO.md"
       - "safe_runner.py"
       - "clipper_bot.py"
       - "tests/**"
@@ -31,6 +36,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python modules
-        run: python -m py_compile publish_guard.py safe_runner.py bot.py blender_renderer.py blender_scene.py clipper_bot.py scripts/render_story_preview.py scripts/render_roblox_short_preview.py
+        run: python -m py_compile publish_guard.py safe_runner.py bot.py blender_renderer.py blender_scene.py clipper_bot.py scripts/render_story_preview.py scripts/render_roblox_short_preview.py scripts/compose_video_prompts.py scripts/cogvideox_prompt_preflight.py scripts/validate_short_video.py scripts/measure_cogvideox_master_prompt.py scripts/check_local_ai_hardware.py
       - name: Run publishing guard tests
         run: python -m unittest discover -s tests -v
+      - name: Measure canonical prompt with official CogVideoX tokenizer
+        run: |
+          python -m pip install "transformers==4.46.3" "sentencepiece==0.2.0"
+          python -m scripts.measure_cogvideox_master_prompt

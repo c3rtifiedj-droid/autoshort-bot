@@ -1,0 +1,72 @@
+name: Roblox-style renderer smoke test
+
+on:
+  push:
+    branches:
+      - feature/local-ai-video-backends
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roblox-style-renderer-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sample-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out this project
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Check out pinned renderer
+        run: |
+          git clone --depth 1 --branch v1.15.0 https://github.com/yuzhang-zhong/roblox-style-video.git renderer
+
+      - name: Patch bounded raw-video encoding for CI
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const file = "renderer/scripts/edit_pipeline.mjs";
+          let source = fs.readFileSync(file, "utf8");
+          const target = '"-t", timeline.totalSec.toFixed(3), ';
+          if (!source.includes(target)) {
+            throw new Error("Pinned renderer encoding line changed; review before updating this smoke test.");
+          }
+          source = source.replace(target, "");
+          fs.writeFileSync(file, source);
+          NODE
+
+      - name: Render natural-motion acceptance sample at standard cinematic quality
+        working-directory: renderer
+        run: |
+          node scripts/render_preview.mjs \
+            --spec ../tests/renderer-natural-motion-spec.json \
+            --out-dir out/natural-motion-standard \
+            --backend auto \
+            --style cinematic \
+            --quality standard \
+            --force \
+            --no-gif \
+            --no-publish-kit
+
+      - name: Upload preview artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: roblox-style-renderer-natural-motion-standard
+          path: |
+            renderer/out/natural-motion-standard/
+          if-no-files-found: error
+          retention-days: 7

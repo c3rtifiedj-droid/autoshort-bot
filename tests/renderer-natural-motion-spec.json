@@ -1,0 +1,453 @@
+{
+  "slug": "roblox_natural_motion_benchmark",
+  "titleEn": "Natural Motion Benchmark — Subway Seat Scramble",
+  "titleZh": "自然动作测试——地铁抢座",
+  "rig": "chibi-blocky",
+  "material": "smooth-plastic",
+  "aspect": "9:16",
+  "durationSeconds": 15,
+  "loop": false,
+  "backdrop": "subway_car",
+  "constraints": {
+    "noCheckpoint": true,
+    "noJetpack": true
+  },
+  "cast": [
+    {
+      "id": "mo",
+      "name": "Mo",
+      "archetype": "chibi-plush",
+      "rig": "chibi-blocky",
+      "face": "sleepy",
+      "theme3d": "commuter",
+      "visualDNA": {
+        "archetype": "chibi-plush",
+        "rig": "chibi-blocky",
+        "face": "sleepy",
+        "theme3d": "commuter"
+      },
+      "performanceDNA": {
+        "defaultTemperament": "alert, expressive, physically responsive",
+        "signatureGaze": "eyes lead the head, then torso turns toward the target",
+        "signatureGesture": "anticipatory lean, arm swing, clear weight shift, relaxed follow-through",
+        "conflictReaction": "brief anticipation, quick recoil, then settle with a visible secondary reaction",
+        "actingMomentEn": "natural anticipation and overlapping body motion; no stiff or instant pose changes"
+      }
+    },
+    {
+      "id": "noob",
+      "name": "Noob",
+      "archetype": "classic-noob",
+      "rig": "r6",
+      "face": "deadpan",
+      "noAccessories": true,
+      "theme3d": "noob",
+      "visualDNA": {
+        "archetype": "classic-noob",
+        "rig": "r6",
+        "face": "deadpan",
+        "noAccessories": true,
+        "theme3d": "noob"
+      },
+      "performanceDNA": {
+        "defaultTemperament": "calm but physically believable",
+        "signatureGaze": "looks toward the seat before turning the head and shoulders",
+        "signatureGesture": "natural walking rhythm and a controlled seated landing",
+        "conflictReaction": "small delayed head turn and relaxed settling motion",
+        "actingMomentEn": "fluid locomotion, visible weight transfer, and smooth transitions between poses"
+      }
+    }
+  ],
+  "stageTargets": [
+    {
+      "id": "empty_seat",
+      "pos": [
+        0.62,
+        -0.32,
+        -0.78
+      ],
+      "descriptionEn": "last empty teal commuter seat on the right"
+    },
+    {
+      "id": "center_strap",
+      "pos": [
+        0,
+        1.06,
+        0.04
+      ],
+      "descriptionEn": "overhead amber subway strap handle"
+    }
+  ],
+  "environmentEn": "bright miniature subway carriage with smooth flat slate floor (zero raised circular Lego floor studs), teal commuter seat, steel-blue window band, and overhead amber strap handles",
+  "environmentZh": "明亮微缩地铁车厢，平整深灰无凸点地板（严禁乐高地面凸粒）、青绿色单人座位、冷蓝车窗带与琥珀色刚性吊环扶手",
+  "shots": [
+    {
+      "role": "Hook / 黄金前3秒",
+      "durationSec": 3.5,
+      "castIds": [
+        "mo",
+        "noob"
+      ],
+      "beatIntent": "Spotted the last empty teal seat while realizing rival Noob noticed it at the exact same instant",
+      "beatIntentZh": "发现车厢最后一个青绿空座，同时察觉身旁对手Noob也刚盯上它",
+      "audienceRead": "Both commuters are about to sprint for that single open seat",
+      "audienceReadZh": "下一秒两个人都会冲向这唯一空座",
+      "actingAnchor": "competitive-hesitation",
+      "performance": {
+        "gazeTarget": "empty_seat",
+        "reactionCause": "Mo notices the seat and then notices Noob reacting too",
+        "eyebrows": "left-up-right-down",
+        "bodyAttitude": "gradual-anticipatory-lean",
+        "primaryEmotion": "surprised-competitive"
+      },
+      "interaction": {
+        "actorId": "mo",
+        "hand": "right",
+        "propId": "empty_seat",
+        "intent": "point",
+        "contact": "hover-near",
+        "visibility": "camera-facing"
+      },
+      "actionEn": "Both characters notice the open seat at slightly different moments. Mo's eyes move first, then the head and shoulders follow; Mo shifts weight onto the front foot, leans forward gradually, and raises one arm in a natural pointing gesture. Noob glances toward Mo, then the seat, with a small head turn and subtle weight shift. Keep movement continuous with overlapping head, torso, and arm motion.",
+      "actionZh": "Mo先看向空座，再自然转头并前倾指向座位；Noob随后转头回应。",
+      "faceEn": "Mo shows wide shocked ring eyes (O_O) with pupils tracking the empty seat and asymmetrical eyebrows; Noob keeps Chill (-_-) eyes aimed toward the seat",
+      "faceZh": "Mo呈高低眉与震惊圆圈眼(O_O)且瞳孔死盯空座；Noob保持死鱼眼(-_-)瞄准空座",
+      "cameraEn": "Start in a medium two-shot, then perform a gentle continuous push-in toward Mo's realization; keep both faces and the empty seat readable.",
+      "cameraZh": "保证右侧青绿空座完全无遮挡的中景双层构图，轻快推镜",
+      "hailuoTag": "[Smooth natural motion]",
+      "chatEn": "ONE SEAT LEFT!",
+      "sfxCue": "chime",
+      "sfx": "地铁行驶低频声 + 清脆叮声",
+      "caption": "早高峰最后一个空座！",
+      "camera": {
+        "size": "ms",
+        "subject": [
+          "mo",
+          "noob"
+        ],
+        "move": "push_in",
+        "intensity": 0.8,
+        "ease": "inOut"
+      },
+      "actors": [
+        {
+          "castId": "mo",
+          "pos": [
+            -0.62,
+            0,
+            0.14
+          ],
+          "yaw": 0.22,
+          "pose": "point",
+          "expression": "shocked",
+          "brows": "left-up-right-down",
+          "gaze": {
+            "targetId": "empty_seat"
+          },
+          "energy": 1.15,
+          "expressionTo": "shocked",
+          "expressionAt": 0.22,
+          "headYaw": 0.1
+        },
+        {
+          "castId": "noob",
+          "pos": [
+            -0.04,
+            0,
+            -0.14
+          ],
+          "yaw": 0.18,
+          "pose": "look_around",
+          "expression": "deadpan",
+          "gaze": {
+            "targetId": "empty_seat"
+          },
+          "energy": 0.8,
+          "headYaw": -0.12
+        }
+      ],
+      "props": [
+        {
+          "id": "seat_marker",
+          "type": "box",
+          "pos": [
+            0.62,
+            -0.37,
+            -0.74
+          ],
+          "size": [
+            0.16,
+            0.012,
+            0.12
+          ],
+          "color": [
+            45,
+            212,
+            191
+          ],
+          "roughness": 0.1
+        }
+      ]
+    },
+    {
+      "role": "Escalation 1 / 动作推进",
+      "durationSec": 4,
+      "castIds": [
+        "mo",
+        "noob"
+      ],
+      "beatIntent": "Mo commits full-tilt across the aisle thinking the seat is secured, unaware Noob has the shorter inside line",
+      "beatIntentZh": "Mo以为稳拿空座全力迈步冲刺，没意识到内侧Noob路线更近",
+      "audienceRead": "Mo is sprinting hard from the left, but Noob is already right beside the cushion",
+      "audienceReadZh": "Mo正发力狂奔，但内侧Noob已经贴近坐垫边缘",
+      "actingAnchor": "overconfident-reveal",
+      "performance": {
+        "gazeTarget": "empty_seat",
+        "reactionCause": "carriage jolt triggers the race for the open cushion",
+        "reactionCauseZh": "车厢轻微顿挫瞬间触发抢座冲刺",
+        "eyebrows": "furrowed",
+        "bodyAttitude": "lean-forward-12-degrees",
+        "primaryEmotion": "determined-rush"
+      },
+      "actionEn": "Mo accelerates into a natural run with alternating arm and leg swings, visible weight transfer, and a slight torso counter-rotation; the first step gathers before the stride lengthens. Noob takes two relaxed, continuous walking steps toward the seat, turning the head toward Mo while the shoulders and hips follow. Avoid rigid two-step strides or sliding.",
+      "actionZh": "Mo逐渐加速奔跑，Noob以自然步伐走向座位；镜头平稳跟拍。",
+      "faceEn": "Mo has furrowed brows and focused eyes locked on the teal seat; Noob keeps unchanging deadpan (-_-) eyes",
+      "faceZh": "Mo压眉专注盯紧青绿空座；Noob全程保持毫无波澜的死鱼眼(-_-)",
+      "cameraEn": "Smooth tracking shot moving alongside both characters across the aisle, with gentle parallax and no abrupt camera snap.",
+      "cameraZh": "横跨过道的车厢内固定中全景机位",
+      "hailuoTag": "[Smooth natural motion]",
+      "chatEn": "MINE!!",
+      "sfxCue": "boing",
+      "sfx": "车厢顿挫声 + 两声清脆塑料踏步声",
+      "caption": "冲啊！这把稳了",
+      "camera": {
+        "size": "mws",
+        "subject": [
+          "mo",
+          "noob"
+        ],
+        "move": "follow",
+        "intensity": 0.8,
+        "ease": "inOut"
+      },
+      "actors": [
+        {
+          "castId": "mo",
+          "fromPos": [
+            -0.58,
+            0,
+            0.14
+          ],
+          "toPos": [
+            -0.14,
+            0,
+            0.08
+          ],
+          "yaw": 0.42,
+          "pose": "run",
+          "expression": "grin",
+          "brows": "furrowed",
+          "gaze": {
+            "targetId": "empty_seat"
+          },
+          "energy": 1.1,
+          "moveWindow": [
+            0.08,
+            0.94
+          ],
+          "bounce": 0.9
+        },
+        {
+          "castId": "noob",
+          "fromPos": [
+            0.16,
+            0,
+            -0.24
+          ],
+          "toPos": [
+            0.48,
+            0,
+            -0.52
+          ],
+          "yaw": 0.15,
+          "pose": "walk",
+          "expression": "deadpan",
+          "gaze": {
+            "targetId": "empty_seat"
+          },
+          "energy": 0.9,
+          "moveWindow": [
+            0.05,
+            0.96
+          ],
+          "bounce": 0.8
+        }
+      ],
+      "props": []
+    },
+    {
+      "role": "Escalation 2 / 反转截胡",
+      "durationSec": 4,
+      "castIds": [
+        "noob",
+        "mo"
+      ],
+      "beatIntent": "Noob claims the seat effortlessly half a beat before Mo arrives, stopping Mo dead in their tracks",
+      "beatIntentZh": "Noob抢先半拍毫无波澜落座，把冲到一半的Mo当场定在原地",
+      "audienceRead": "Seat stolen — Mo lost the race by half a step",
+      "audienceReadZh": "空座被丝滑截胡，Mo只差半步当场石化",
+      "actingAnchor": "frozen-realization",
+      "performance": {
+        "gazeTarget": "noob",
+        "reactionCause": "Noob snapped into a 90-degree seated pose right on the teal cushion",
+        "reactionCauseZh": "Noob已呈90度刚性折角稳稳坐在青绿坐垫上",
+        "eyebrows": "worried",
+        "bodyAttitude": "recoil-back-10-degrees",
+        "primaryEmotion": "stunned-disbelief"
+      },
+      "actionEn": "Noob reaches the seat, turns the feet and hips toward it, bends into a smooth seated landing, and settles with a small upper-body adjustment. Mo arrives a beat later, plants a foot, shifts weight backward, recoils through the torso, then turns the head toward Noob; let the arms and head follow the body slightly later.",
+      "actionZh": "Noob平稳坐下并稍作调整；Mo停步后惊讶后退，头部和手臂自然跟随。",
+      "faceEn": "unchanging deadpan Chill (-_-) decal on Noob; wide shocked O_O eyes with pupils locked on seated Noob and worried brows on Mo",
+      "faceZh": "Noob保持毫无波澜的死鱼眼(-_-)贴图；Mo呈八字委屈眉与震惊眼(O_O)死盯坐下的Noob",
+      "cameraEn": "Begin with a medium shot tracking Noob, then ease into a short push-in as Mo realizes the seat is taken; hold on both reactions.",
+      "cameraZh": "聚焦后仰Mo与端坐Noob之间的固定中景机位",
+      "hailuoTag": "[Smooth natural motion]",
+      "chatEn": "Morning.",
+      "sfxCue": "clack",
+      "sfx": "清脆塑料落座声 (Clack!)",
+      "caption": "黄皮新手：丝滑截胡",
+      "camera": {
+        "size": "ms",
+        "subject": [
+          "mo",
+          "noob"
+        ],
+        "move": "push_in",
+        "intensity": 0.75,
+        "ease": "inOut"
+      },
+      "actors": [
+        {
+          "castId": "mo",
+          "pos": [
+            -0.36,
+            0,
+            0.08
+          ],
+          "yaw": 0.28,
+          "pose": "scared",
+          "expression": "shocked",
+          "brows": "worried",
+          "gaze": {
+            "targetId": "noob"
+          },
+          "energy": 1.05,
+          "expressionTo": "shocked",
+          "expressionAt": 0.24,
+          "headYaw": 0.18
+        },
+        {
+          "castId": "noob",
+          "pos": [
+            0.62,
+            -0.06,
+            -0.64
+          ],
+          "yaw": 0,
+          "pose": "sit",
+          "expression": "deadpan",
+          "energy": 0.8,
+          "expressionTo": "deadpan",
+          "expressionAt": 0.12
+        }
+      ],
+      "props": []
+    },
+    {
+      "role": "Payoff / 挂件收尾",
+      "durationSec": 3.5,
+      "castIds": [
+        "mo",
+        "noob"
+      ],
+      "beatIntent": "Defeated Mo accepts fate as a dangling overhead strap commuter while side-eyeing the comfy rival",
+      "beatIntentZh": "抢座失败的Mo认命挂上车顶吊环当塑料挂件，死鱼眼斜睨旁边安稳端坐的Noob",
+      "audienceRead": "Mo is literally hanging off the subway strap like a toy keychain next to the seated winner",
+      "audienceReadZh": "Mo像硬质塑料钥匙扣一样悬空挂在吊环上，与淡定端坐的Noob形成极致喜剧反差",
+      "actingAnchor": "deadpan-misunderstanding",
+      "performance": {
+        "gazeTarget": "noob",
+        "reactionCause": "carriage sway swings suspended Mo gently beside seated Noob",
+        "reactionCauseZh": "车厢轻晃带着悬空的Mo在端坐的Noob身旁摆动一次",
+        "eyebrows": "right-up-left-down",
+        "bodyAttitude": "keychain-hang",
+        "primaryEmotion": "resigned-deadpan"
+      },
+      "interaction": {
+        "actorId": "mo",
+        "hand": "right",
+        "propId": "center_strap",
+        "intent": "hold",
+        "contact": "flush-flat",
+        "visibility": "camera-facing"
+      },
+      "actionEn": "Mo reaches up, makes clear hand contact with the strap, then transfers weight into the hanging position. Mo swings gently once with a delayed head and arm follow-through before settling. Noob shifts comfortably in the seat and gives Mo a small side glance. Keep the swing continuous and eased, not a rigid rotation.",
+      "actionZh": "Mo挂在吊环上轻轻摆动，Noob坐着侧目看向Mo。",
+      "faceEn": "Mo has deadpan (-_-) eyes shifted sideways toward Noob under asymmetrical brows; Noob holds flat Chill (-_-) decal forward",
+      "faceZh": "Mo以高低眉配死鱼眼(-_-)向右侧斜睨Noob；Noob继续正视前方保持平面死鱼眼(-_-)",
+      "cameraEn": "Slow, subtle lateral truck with a small crane adjustment to reveal the hanging pose and the seated Noob; finish on a gentle close framing of their contrasting reactions.",
+      "cameraZh": "收入车顶吊环横杆、方手贴合点与Mo脚下悬空缝隙的固定双人中全景",
+      "hailuoTag": "[Smooth natural motion]",
+      "chatEn": "Standing ticket...",
+      "sfxCue": "drop",
+      "sfx": "黑胶急停 + 塑料挂件轻晃叮声",
+      "caption": "喜提早高峰塑料挂件体验卡",
+      "camera": {
+        "size": "mws",
+        "subject": [
+          "mo",
+          "noob"
+        ],
+        "move": "truck_right",
+        "intensity": 0.6,
+        "ease": "inOut"
+      },
+      "actors": [
+        {
+          "castId": "mo",
+          "pos": [
+            -0.17,
+            0,
+            0.04
+          ],
+          "yaw": 0,
+          "pose": "hang_strap",
+          "expression": "deadpan",
+          "brows": "right-up-left-down",
+          "gaze": {
+            "targetId": "noob"
+          },
+          "energy": 0.8,
+          "fromYaw": -0.08,
+          "toYaw": 0.08,
+          "fromRoll": -0.04,
+          "toRoll": 0.04
+        },
+        {
+          "castId": "noob",
+          "pos": [
+            0.62,
+            -0.06,
+            -0.64
+          ],
+          "yaw": 0,
+          "pose": "sit",
+          "expression": "deadpan",
+          "energy": 0.75,
+          "headYaw": 0.2
+        }
+      ],
+      "props": []
+    }
+  ]
+}
