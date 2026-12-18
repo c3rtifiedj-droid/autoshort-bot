@@ -7,6 +7,7 @@ on:
       - ".github/workflows/opencode-runner-diagnostics.yml"
       - "docs/OPENCODE_RUNNER_SETUP.md"
       - "scripts/install-stick-figure-skill.ps1"
+      - "scripts/inspect-opencode-connections.ps1"
   pull_request:
     branches: [main]
     paths:
@@ -44,6 +45,14 @@ jobs:
             throw "OpenCode CLI installer is missing from the checked-out repository."
           }
           & $installer
+      - name: Inspect provider auth and MCP configuration without exposing details
+        shell: powershell
+        run: |
+          $inspector = Join-Path $env:GITHUB_WORKSPACE "scripts/inspect-opencode-connections.ps1"
+          if (-not (Test-Path -LiteralPath $inspector -PathType Leaf)) {
+            throw "OpenCode connection inspector is missing."
+          }
+          & $inspector
       - name: Check OpenCode, skills, Python, Node.js, and FFmpeg
         shell: powershell
         run: |
