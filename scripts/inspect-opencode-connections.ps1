@@ -2,9 +2,11 @@
 param()
 
 $ErrorActionPreference = "Stop"
-$opencode = Get-Command opencode -ErrorAction SilentlyContinue
-if (-not $opencode) {
-    throw "OpenCode CLI is not available on PATH."
+$opencodePath = Join-Path $env:USERPROFILE ".opencode/bin/opencode.exe"
+if (-not (Test-Path -LiteralPath $opencodePath -PathType Leaf)) {
+    $command = Get-Command opencode -ErrorAction SilentlyContinue
+    if ($command) { $opencodePath = $command.Source }
+    else { throw "OpenCode CLI executable was not found for the runner account." }
 }
 
 function Invoke-SafeListing {
@@ -14,7 +16,7 @@ function Invoke-SafeListing {
     )
 
     try {
-        $output = @(& opencode @Arguments 2>&1)
+        $output = @(& $opencodePath @Arguments 2>&1)
         $exitCode = $LASTEXITCODE
         if ($exitCode -eq 0) {
             if (($output | Out-String).Trim().Length -gt 0) {
@@ -34,8 +36,7 @@ function Invoke-SafeListing {
     }
 }
 
-# These read-only commands do not log in, change accounts, print credentials,
-# call a model, or alter MCP configuration.
+# Read-only checks. Never print credentials, server URLs, arguments, or env vars.
 Invoke-SafeListing -Label "OpenCode provider-auth listing" -Arguments @("auth", "list")
 Invoke-SafeListing -Label "OpenCode MCP configuration listing" -Arguments @("mcp", "list")
 
