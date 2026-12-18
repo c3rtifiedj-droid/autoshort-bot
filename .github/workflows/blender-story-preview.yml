@@ -5,6 +5,14 @@ on:
     branches:
       - feature/3d-character-camera-polish
       - feature/roblox-shorts-cinematic-prototype
+  pull_request:
+    branches:
+      - feature/3d-character-camera-polish
+    paths:
+      - "blender_scene.py"
+      - "blender_renderer.py"
+      - "scripts/render_roblox_short_preview.py"
+      - ".github/workflows/blender-story-preview.yml"
   workflow_dispatch:
 
 permissions:
