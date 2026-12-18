@@ -51,10 +51,10 @@ SCENES = [
     },
 ]
 NARRATION = [
-    "Maya spotted a glowing key by her locker.",
-    "Leo knew the locked music room.",
-    "A tiny robot played one impossible note.",
-    "The room burst into color around them.",
+    "Maya found a glowing key.",
+    "Leo knew its secret.",
+    "A tiny robot played one note.",
+    "The whole room lit up.",
 ]
 
 
