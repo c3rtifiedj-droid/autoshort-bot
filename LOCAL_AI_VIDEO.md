@@ -44,7 +44,7 @@ The current story planner requests 48 short shots per episode. CogVideoX-2B's do
 ### First sample specification
 
 - Generate a **separate three-beat micro-story**, not a shortened render of the 48-shot episode: (1) visual hook/problem, (2) one action that changes the situation, and (3) payoff/reveal.
-- Keep the test to one location and one or two visually distinct characters. Use one shared character bible and the exact same fixed master-prompt prefix for all three beat prompts.
+- Keep the test to one location and one or two visually distinct characters. Use one shared character bible and the exact same fixed master-prompt prefix for all three beat prompts. The microstory prompt composer now rejects location changes between beats and appends explicit central-crop-safe framing guidance to each beat.
 - Generate one documented six-second CogVideoX clip per beat (three inference calls maximum for the first test). Time each call separately.
 - Narrate each beat for approximately 3–5 seconds, then trim the corresponding generated clip to that beat's narration duration. The assembled target is 9–15 seconds; do not assume the full six seconds from every generated clip must be retained.
 - Validate that all three clips have playable video, useful non-empty frames, and consistent character appearance. Inspect the final 9:16 crop to confirm the central action and characters remain visible. Review the assembled story for understandable cause-and-effect and a clear payoff, not just technical success.
