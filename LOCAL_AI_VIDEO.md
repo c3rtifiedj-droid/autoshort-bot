@@ -84,3 +84,9 @@ The hardware-check workflow is manual-only and targets the trusted Windows self-
 6. Only after those checks should the model be added to automatic fallback order.
 
 No model is considered production-ready just because its package installs or its inference script exits successfully.
+
+## Prompt-length compatibility blocker
+
+The canonical fixed master prompt currently contains roughly 599 whitespace-separated words before any story-specific fields are appended. The official CogVideoX-2B model card lists a 226-token prompt limit. The exact token count must be measured with the model's own tokenizer, but the fixed prefix alone is clearly at high risk of exceeding that limit; if the model truncates input, later story actions and continuity instructions may be lost. This conflicts with the requirement to pass the complete, unchanged master prompt to every backend.
+
+Do not silently truncate, summarize, or rewrite the canonical master prompt for CogVideoX. Before implementing or running inference, add a tokenizer-based preflight that measures the complete prompt and fails closed when it exceeds the supported limit. If it does, keep CogVideoX blocked unless a documented, tested approach can preserve the exact shared prompt and all story-specific instructions without truncation. Do not change the master prompt just to make this model fit.
