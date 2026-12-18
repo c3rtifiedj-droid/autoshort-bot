@@ -156,3 +156,16 @@ def compose_legacy_episode_scene_prompts(episode: dict[str, Any]) -> list[str]:
             f"explicitly changes them."
         )
     return prompts
+
+
+def compose_three_beat_microstory_prompts(story: dict[str, Any]) -> list[str]:
+    """Build the bounded three-prompt acceptance sample, never the 48-shot episode."""
+    scenes = story.get("scenes")
+    if not isinstance(scenes, list) or len(scenes) != 3:
+        actual = len(scenes) if isinstance(scenes, list) else "not a list"
+        raise ValueError(f"Microstory must contain exactly 3 beats; got {actual}.")
+    prompts = compose_episode_scene_prompts(story)
+    master = load_master_prompt()
+    if any(not prompt.startswith(master) for prompt in prompts):
+        raise ValueError("Every microstory beat must retain the canonical master prompt.")
+    return prompts
