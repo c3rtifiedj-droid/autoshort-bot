@@ -15,6 +15,14 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("ffprobe",source)
         self.assertIn('{"video","audio"}.issubset(types)',source.replace(" ", ""))
 
+    def test_production_pipeline_defaults_to_blender3d(self):
+        bot_source=(ROOT/"bot.py").read_text(encoding="utf-8")
+        workflow=(ROOT/".github/workflows/main.yml").read_text(encoding="utf-8")
+        self.assertNotIn('os.getenv("RENDER_ENGINE", "2d")',bot_source)
+        self.assertIn('os.getenv("RENDER_ENGINE", "blender3d")',bot_source)
+        self.assertIn("RENDER_ENGINE: blender3d",workflow)
+        self.assertIn("apt-get install -y blender",workflow)
+
     def test_environment_is_procedural_3d(self):
         source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
         self.assertIn("def make_environment",source)
