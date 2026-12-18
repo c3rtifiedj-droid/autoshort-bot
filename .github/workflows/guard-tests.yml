@@ -28,6 +28,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python modules
-        run: python -m py_compile publish_guard.py safe_runner.py bot.py blender_renderer.py blender_scene.py clipper_bot.py scripts/render_story_preview.py
+        run: python -m py_compile publish_guard.py safe_runner.py bot.py blender_renderer.py blender_scene.py clipper_bot.py scripts/render_story_preview.py scripts/render_roblox_short_preview.py
       - name: Run publishing guard tests
         run: python -m unittest discover -s tests -v
