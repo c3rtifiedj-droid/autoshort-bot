@@ -79,12 +79,8 @@ jobs:
           $python = Get-Command python -ErrorAction SilentlyContinue
           if ($python) {
             $pythonVersion = (& python --version 2>&1 | Select-Object -First 1)
-            $pythonOk = $false
-            try {
-              $pythonOk = ((& python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)") -eq $null) -and ($LASTEXITCODE -eq 0)
-            } catch {
-              $pythonOk = $false
-            }
+            & python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" 2>&1 | Out-Null
+            $pythonOk = ($LASTEXITCODE -eq 0)
             if ($pythonOk) {
               $report += "Python 3.10+: FOUND ($pythonVersion)"
             } else {
