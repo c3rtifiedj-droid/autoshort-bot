@@ -1,0 +1,122 @@
+name: OpenCode Runner Diagnostics
+
+on:
+  push:
+    branches: [setup/opencode-runner-diagnostics]
+    paths:
+      - ".github/workflows/opencode-runner-diagnostics.yml"
+      - "docs/OPENCODE_RUNNER_SETUP.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/opencode-runner-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-runner:
+    # Safe diagnostics only; no video generation or publishing.
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install official OpenCode CLI for the runner account
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:GITHUB_WORKSPACE "scripts/install-opencode-cli.ps1"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
+            throw "OpenCode CLI installer is missing from the checked-out repository."
+          }
+          & $installer
+      - name: Check OpenCode, skills, Python, Node.js, and FFmpeg
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          $report = @()
+
+          # Windows services can start with a stale PATH. Re-read the persisted
+          # machine and runner-account PATH values before checking installed tools.
+          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          $likelyBins = @(
+            (Join-Path $env:APPDATA "npm"),
+            (Join-Path $env:USERPROFILE ".opencode/bin"),
+            (Join-Path $env:USERPROFILE ".local/bin"),
+            (Join-Path $env:USERPROFILE "scoop/shims"),
+            (Join-Path $env:LOCALAPPDATA "Microsoft/WinGet/Links")
+          ) | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+          $env:Path = (@($likelyBins) + @($machinePath, $userPath, $env:Path) | Where-Object { $_ }) -join ";"
+
+          $opencode = Get-Command opencode -ErrorAction SilentlyContinue
+          if ($opencode) {
+            $version = (& opencode --version 2>&1 | Select-Object -First 1)
+            $report += "OpenCode CLI: FOUND ($version)"
+          } else {
+            $report += "OpenCode CLI: NOT FOUND on the runner PATH"
+          }
+
+          $roots = @(
+            (Join-Path $env:USERPROFILE ".config/opencode/skills"),
+            (Join-Path $env:USERPROFILE ".agents/skills"),
+            (Join-Path $env:USERPROFILE ".claude/skills"),
+            (Join-Path $env:USERPROFILE "Documents/autoshort-bot/.opencode/skills"),
+            (Join-Path $env:USERPROFILE "Documents/autoshort-bot/.agents/skills"),
+            (Join-Path $env:GITHUB_WORKSPACE ".opencode/skills"),
+            (Join-Path $env:GITHUB_WORKSPACE ".agents/skills"),
+            (Join-Path $env:GITHUB_WORKSPACE ".claude/skills")
+          )
+
+          foreach ($skill in @("stick-figure", "roblox-in-this-town")) {
+            $found = $false
+            foreach ($root in $roots) {
+              $candidate = Join-Path (Join-Path $root $skill) "SKILL.md"
+              if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                $found = $true
+                break
+              }
+            }
+            if ($found) {
+              $report += "$skill skill: FOUND"
+            } else {
+              $report += "$skill skill: NOT FOUND in standard skill locations for the runner account"
+            }
+          }
+
+
+          $python = Get-Command python -ErrorAction SilentlyContinue
+          if ($python) {
+            $pythonVersion = (& python --version 2>&1 | Select-Object -First 1)
+            & python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" 2>&1 | Out-Null
+            $pythonOk = ($LASTEXITCODE -eq 0)
+            if ($pythonOk) {
+              $report += "Python 3.10+: FOUND ($pythonVersion)"
+            } else {
+              $report += "Python 3.10+: NOT READY ($pythonVersion)"
+            }
+          } else {
+            $report += "Python 3.10+: NOT FOUND on the runner PATH"
+          }
+
+          foreach ($tool in @("node", "ffmpeg")) {
+            $command = Get-Command $tool -ErrorAction SilentlyContinue
+            if ($command) {
+              if ($tool -eq "node") {
+                $version = (& node --version 2>&1 | Select-Object -First 1)
+              } else {
+                $version = (& ffmpeg -version 2>&1 | Select-Object -First 1)
+              }
+              $report += ($tool + ": FOUND (" + $version + ")")
+            } else {
+              $report += ($tool + ": NOT FOUND on the runner PATH")
+            }
+          }
+
+          $report | ForEach-Object { Write-Host $_ }
+          $report | ForEach-Object { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("- " + $_) }
+          if (-not $opencode) {
+            Write-Error "OpenCode must be available to the runner before automation can start."
+            exit 1
+          }
