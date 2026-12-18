@@ -1,0 +1,44 @@
+name: Stick Figure PowerShell Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/install-stick-figure-skill.ps1"
+      - "scripts/setup-stick-figure.ps1"
+      - "scripts/render-stick-figure.ps1"
+      - ".github/workflows/stick-figure-script-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parse-windows-scripts:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell scripts without executing them
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = @(
+            "scripts/install-stick-figure-skill.ps1",
+            "scripts/setup-stick-figure.ps1",
+            "scripts/render-stick-figure.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file).Path,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$file : $_" }
+              exit 1
+            }
+            Write-Host "PowerShell syntax OK: $file"
+          }
