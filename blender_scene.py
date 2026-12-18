@@ -202,7 +202,7 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
     end=max(2,int(duration*24))
     # Head acting keeps attention on the scene partner or the important prop.
     head_pivot.rotation_mode="XYZ"
-    head_yaw={"left":-.24,"right":.24,"away":math.pi,"three_quarter":.16}.get(str(facing).lower(),0.0)
+    head_yaw={"left":-.62,"right":.62,"away":math.pi,"three_quarter":.28}.get(str(facing).lower(),0.0)
     head_pivot.rotation_euler.z=head_yaw
     head_pivot.keyframe_insert(data_path="rotation_euler",frame=1)
     head_pivot.rotation_euler.z=head_yaw+(.10 if expression in ("talking","happy") else -.06)
@@ -259,14 +259,14 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
             obj.rotation_mode="XYZ"
             if pose in ("shocked","power_up"):
                 obj.rotation_euler[0]=0
-                obj.rotation_euler[1]=-side*1.15
+                obj.rotation_euler[1]=-side*.48
             else:
                 obj.rotation_euler[0]=side*.12
             if pose=="punching" and side==1:
                 obj.rotation_euler[0]=-1.25
             obj.keyframe_insert(data_path="rotation_euler",frame=1)
             if pose in ("shocked","power_up"):
-                obj.rotation_euler[1]=-side*1.32
+                obj.rotation_euler[1]=-side*.58
             else:
                 obj.rotation_euler[0]+=.3*side
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
