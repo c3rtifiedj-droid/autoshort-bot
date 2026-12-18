@@ -309,7 +309,7 @@ def main():
     pose=str(meta.get("pose","talking")).lower(); x={"left":-2.4,"center":0.0,"right":2.4}.get(meta.get("x_pos"),0.0)
     other=meta.get("other_character","none")
     hero_facing=meta.get("facing","three_quarter")
-    other_x=2.55 if x<.5 else -2.55
+    other_x=1.65 if x<.5 else -1.65
     if other in ("friend","bully","boss") and "facing" not in meta:
         hero_facing="right" if other_x>x else "left"
     character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose),hero_facing)
@@ -328,7 +328,7 @@ def main():
     shot=str(meta.get("camera","medium")).lower()
     # Portrait framing is composed intentionally, not a landscape crop.
     # Wider two-shots keep both avatars in frame; close-ups favor the active speaker.
-    distance=14.5 if two_shot or shot=="wide" else (10.5 if shot=="closeup" else 12.0)
+    distance=12.0 if two_shot or shot=="wide" else (10.5 if shot=="closeup" else 12.0)
     lens=35 if two_shot or shot=="wide" else (52 if shot=="closeup" else 44)
     camera_offsets={
         "front":(0,-distance,4.9),
@@ -363,13 +363,13 @@ def main():
     if caption:
         # Camera-parented title card stays in the lower safe area instead of crossing the characters.
         panelmat=mat("Caption panel",(.012,.018,.03),roughness=.9)
-        panel=cube("Caption backing",(0,0,0),(6.6,.66,.06),panelmat,.08)
+        panel=cube("Caption backing",(0,0,0),(3.9,.46,.06),panelmat,.06)
         panel.parent=camera; panel.location=(0,-0.98,-8.2); panel.rotation_euler=(0,0,0)
         textmat=mat("3D caption",(1,.78,.12),emission=1)
         bpy.ops.object.text_add()
         label=bpy.context.object; label.name="3D scene caption"; label.data.body=caption.upper()
-        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.20
-        label.data.extrude=.006; label.data.materials.append(textmat)
+        label.data.align_x="CENTER"; label.data.align_y="CENTER"; label.data.size=.12
+        label.data.extrude=.003; label.data.materials.append(textmat)
         label.parent=camera; label.location=(0,-0.98,-8.12); label.rotation_euler=(0,0,0)
     if meta.get("fx") in ("energy_aura","sparks"):
         glow=mat("Power effect",(.12,.55,1),emission=3)
