@@ -18,10 +18,13 @@ The experimental shortlist is:
 ## Known hardware
 
 - NVIDIA GeForce RTX 3050
-- 6 GB dedicated VRAM
-- 16 GB system RAM (12.5 GB was shown as available at the time it was checked)
+- 6 GB dedicated VRAM (about 5.6 GB free at the time of the check)
+- 15.6 GB system RAM
+- About 2.5 GB system RAM available after a restart and with the user's usual apps closed
+- 93.4 GB free on the 512 GB NVMe SSD
+- Windows page file: 11.5 GB allocated; about 436 MB in use at the time of the check
 
-This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. 16 GB system RAM is a constraint for model loading and CPU offloading. Run models one at a time; do not load multiple backends concurrently. The first test should be a very short, low-resolution clip. If a model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
+This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. Although 15.6 GB RAM is installed, only about 2.5 GB was available during the check, so system memory is a significant constraint for model loading and CPU offloading. Do not start a model download or generation until memory headroom has been rechecked and a safe installation plan is confirmed. Run models one at a time; do not load multiple backends concurrently. The first test should be a very short, low-resolution clip. If a model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
 
 ## Automation design
 
