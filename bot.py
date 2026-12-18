@@ -71,24 +71,39 @@ def save_history(title: str) -> None:
 
 def generate_plan(past_topics: list[str]) -> dict:
     avoid = "\n".join(f"- {t}" for t in past_topics[-40:]) or "- None yet"
+    story_formats = [
+        "a mystery where a small clue exposes a much bigger secret",
+        "a high-pressure rescue where every choice costs something",
+        "a clever underdog competition with a surprising rule change",
+        "a friendship conflict caused by a believable misunderstanding",
+        "a contained survival challenge with a strange but consistent rule",
+        "a funny plan that spirals into a heartfelt consequence",
+        "a heist or retrieval mission with a clever non-violent twist",
+        "a time-loop puzzle where the hero learns from each failed attempt",
+        "a creature or robot encounter that changes the hero's priorities",
+        "a public embarrassment that turns into an unexpected act of courage",
+    ]
+    story_format = random.choice(story_formats)
     prompt = f"""
 You are the showrunner and animation director for a cinematic 3D block-world 'What If' YouTube channel with expressive Roblox-inspired characters and fully modeled environments.
-Create an original, fast-paced, emotionally gripping 2nd-person ('you') story where an ordinary teenager suddenly wakes up with an impossible power or ability in real life.
+Create an original, fast-paced, emotionally gripping 2nd-person ('you') story. Use this narrative format: {story_format}. The premise may be strange, funny, mysterious, emotional, or adventurous; it does not need to involve a superpower.
 
 Do NOT repeat any of these past topics:
 {avoid}
 
 Story & pacing rules:
-1. Hook immediately in Scene 1 with a vivid, relatable problem (working at your family's struggling diner/shop, getting humiliated at school, hiding a secret debt).
-2. Trigger the power through a sudden high-stakes near-miss or crisis.
-3. Show 3 escalating trials: testing the power in secret with your best friend, a public rematch against a bully/rival, and a high-stakes final showdown.
-4. Mix punchy narration with sharp, funny, or tense back-and-forth dialogue.
-5. Break the story into EXACTLY {NUM_SCENES} distinct fast-paced shots (12-18 words per shot). Never repeat or pad a scene.
-6. Give every scene a clear action that changes the situation; avoid static talking poses and generic filler.
-7. Vary camera angle and character facing: characters should look at who/what they interact with, not the camera by default.
-8. Give the hero, friend, and rival distinct clothing, hair, colors, and accessories; maintain continuity.
-9. Use specific physical actions (grab, turn, duck, point, sprint, open, stumble) and meaningful reactions.
-10. Include short quoted character dialogue naturally inside narration; do not make every line sound like a narrator explaining events.
+1. Hook immediately with a specific visual problem, surprising event, or urgent question.
+2. Establish what the hero wants, what blocks them, and the simple rule that drives the premise.
+3. Build cause and effect across the episode: each action must change the situation and force a new choice.
+4. Escalate naturally toward one clear climax, then deliver a satisfying payoff or clever twist.
+5. Give the hero a believable emotional change; do not force a bully, superpower, fight, or showdown into every story.
+6. Mix punchy narration with short, character-specific dialogue and occasional humor.
+7. Break the story into EXACTLY {NUM_SCENES} distinct fast-paced shots (12-18 words per shot). Never repeat or pad a scene.
+8. Give every scene a clear action that changes the situation; avoid static talking poses and generic filler.
+9. Vary camera angle and character facing: characters should look at who/what they interact with, not the camera by default.
+10. Give the hero, friend, and rival distinct clothing, hair, colors, and accessories; maintain continuity.
+11. Use specific physical actions (grab, turn, duck, point, sprint, open, stumble) and meaningful reactions.
+12. Include short quoted character dialogue naturally inside narration; do not make every line sound like a narrator explaining events.
 
 Return ONLY valid JSON with this exact schema:
 {{
