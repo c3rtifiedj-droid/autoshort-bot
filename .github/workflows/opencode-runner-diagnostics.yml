@@ -24,6 +24,12 @@ jobs:
           $ErrorActionPreference = "Continue"
           $report = @()
 
+          # Windows services can start with a stale PATH. Re-read the persisted
+          # machine and runner-account PATH values before checking installed tools.
+          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          $env:Path = (@($machinePath, $userPath, $env:Path) | Where-Object { $_ }) -join ";"
+
           $opencode = Get-Command opencode -ErrorAction SilentlyContinue
           if ($opencode) {
             $version = (& opencode --version 2>&1 | Select-Object -First 1)
