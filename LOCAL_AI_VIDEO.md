@@ -26,6 +26,17 @@ The project is now testing **CogVideoX-2B as the sole candidate**. FramePack and
 
 This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. The latest check showed about 6.0–6.4 GB available system RAM. The project now applies a conservative 8 GB available-RAM and 40 GB free-disk gate before installing any model; these are project safety thresholds, not official CogVideoX minimums. The current machine does not yet pass the RAM gate. CogVideoX-2B Diffusers is the only candidate under consideration. The current model card reports starting VRAM around 3.6 GB with TorchAO INT8 and 4 GB for Diffusers FP16, but explicitly says its memory tests were not performed on the user's exact hardware class. Another model-card revision documented a higher INT8 figure (7.8 GB), so the lower number must be treated as a best-case starting estimate, not a guarantee. INT8 also reduces inference speed. CogVideoX outputs 6-second clips at 8 FPS and 720x480; a 10–15 second finished short would likely need multiple generated clips plus editing. The project must measure real runtime and memory use on this PC before promising three finished videos per day. No model download or generation should start until the preflight passes. If the model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
 
+## Vertical framing constraint
+
+CogVideoX-2B's official reference CLI sets its text-to-video output to 720 pixels wide by 480 pixels high and resets unsupported custom T2V dimensions to that default. The model card also says CogVideoX-2B does not support other resolutions. The existing Shorts pipeline converts footage to 1080x1920, so a simple center crop from 720x480 keeps only a 270-pixel-wide strip (37.5% of the generated frame width) and discards the rest. This is a significant composition risk, not a minor encoding detail.
+
+- Keep the important character, face, and story prop inside the central 270-pixel crop-safe area when writing each test beat.
+- Avoid relying on two characters standing far apart in the first sample. If two characters are used, stage them one behind the other or close together and verify both survive the vertical crop.
+- The preview must be inspected after the actual FFmpeg vertical conversion, not only as the raw model output. Reject the backend if the crop removes the action or makes the story unreadable.
+- Do not claim native portrait generation for CogVideoX-2B. The official reference CLI's dimensions and model-card limitation must be treated as the current constraint until a real tested alternative is established.
+
+References: [official CogVideoX-2B model card](https://huggingface.co/zai-org/CogVideoX-2b) and [official CogVideo inference CLI](https://github.com/zai-org/CogVideo/blob/main/inference/cli_demo.py).
+
 ## Scene-count and clip-duration constraint
 
 The current story planner requests 48 short shots per episode. CogVideoX-2B's documented output is a 6-second clip, so a naive one-generation-per-shot design would require up to 48 separate generations and produce far more footage than a short needs. The existing story prompt also asks for 12–18 spoken words per shot at roughly 3–4 seconds each, so the current 48-shot episode is approximately 144–192 seconds of material—not a 10–15 second acceptance sample. The short acceptance test therefore needs its own bounded 2–3-beat sample plan; do not pass the full production scene list into the test renderer. Do not connect the model by simply generating one full 6-second clip for every scene. The inference adapter must first define a small, bounded set of story beats for the target duration, preserve the canonical prompt and character continuity across those beats, and trim/assemble clips against the actual narration timing. The first acceptance test should be a deliberately small 10–15 second sample, not a full 48-shot episode. Measure generation time and peak VRAM/RAM before deciding whether three finished shorts per day are practical.
@@ -36,7 +47,7 @@ The current story planner requests 48 short shots per episode. CogVideoX-2B's do
 - Keep the test to one location and one or two visually distinct characters. Use one shared character bible and the exact same fixed master-prompt prefix for all three beat prompts.
 - Generate one documented six-second CogVideoX clip per beat (three inference calls maximum for the first test). Time each call separately.
 - Narrate each beat for approximately 3–5 seconds, then trim the corresponding generated clip to that beat's narration duration. The assembled target is 9–15 seconds; do not assume the full six seconds from every generated clip must be retained.
-- Validate that all three clips have playable video, useful non-empty frames, and consistent character appearance. Review the assembled story for understandable cause-and-effect and a clear payoff, not just technical success.
+- Validate that all three clips have playable video, useful non-empty frames, and consistent character appearance. Inspect the final 9:16 crop to confirm the central action and characters remain visible. Review the assembled story for understandable cause-and-effect and a clear payoff, not just technical success.
 - Keep this test in an isolated preview path. It must not call upload_to_youtube, safe_runner publishing reservations, or any Shorts upload function.
 - Record per-clip generation time, total wall-clock time, peak dedicated VRAM, peak system RAM, output duration, and any retries/OOM errors. Only repeated successful runs can support a daily-throughput estimate.
 
@@ -63,7 +74,7 @@ The current story planner requests 48 short shots per episode. CogVideoX-2B's do
 2. Model installs in an isolated environment without changing the bot's existing dependencies.
 3. A short sample completes without out-of-memory errors.
 4. Output is a playable video with expected dimensions, duration, and non-empty frames.
-5. A visual review confirms useful character consistency, motion, and scene composition.
+5. A visual review confirms useful character consistency, motion, and scene composition after the 9:16 crop; the crop must not remove important characters or story action.
 6. Only after those checks should the model be added to automatic fallback order.
 
 No model is considered production-ready just because its package installs or its inference script exits successfully.
