@@ -30,7 +30,7 @@ def build_full_video_3d(audios: list[Path],scenes: list[dict],final_path: Path=P
         print(f"[3d] Rendering fully 3D scene {i+1}/{len(scenes)}...",flush=True)
         _run([blender,"--background","--factory-startup","--python",str(script),"--","--output",str(raw),"--duration",f"{duration:.3f}","--scene-json",json.dumps(metadata,ensure_ascii=False,separators=(",",":"))])
         _require_file(raw,"Blender render")
-        _run([ffmpeg,"-y","-i",str(raw),"-i",str(audio),"-map","0:v:0","-map","1:a:0","-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1","-r","24","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
+        _run([ffmpeg,"-y","-i",str(raw),"-i",str(audio),"-map","0:v:0","-map","1:a:0","-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1","-r","24","-af","apad","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
         _require_file(clip,"Muxed scene"); raw.unlink(missing_ok=True); clips.append(clip)
     concat=(work/"concat_3d.txt").resolve(); concat.write_text("".join(f"file '{c.as_posix()}'\n" for c in clips),encoding="utf-8")
     final=final_path.resolve(); final.parent.mkdir(parents=True,exist_ok=True)
