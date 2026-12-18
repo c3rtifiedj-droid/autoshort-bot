@@ -48,6 +48,7 @@ jobs:
           EGL_PLATFORM: "surfaceless"
           BLENDER_RENDER_SCALE: "60"
           BLENDER_EEVEE_SAMPLES: "8"
+          # Keep the preview lightweight while validating full-size vertical delivery.
         run: |
           .venv/bin/python scripts/render_roblox_short_preview.py
 
