@@ -23,7 +23,7 @@ The supplied skill's original make.sh and kit/setup.sh assume a Unix environment
 5. Install renderer and voice dependencies:
    powershell -ExecutionPolicy Bypass -File .\scripts\setup-stick-figure.ps1 -Voice
 
-The voice setup downloads roughly 1 GB of model files on first use. Python 3.9+ is required. The install scripts do not publish or upload anything.
+The voice setup downloads roughly 1 GB of model files on first use. Python 3.10+ is required. The install scripts do not publish or upload anything.
 
 ## Smoke test
 
