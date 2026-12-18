@@ -3,6 +3,7 @@ import unittest
 from scripts.compose_video_prompts import (
     compose_episode_scene_prompts,
     compose_legacy_episode_scene_prompts,
+    compose_three_beat_microstory_prompts,
     load_master_prompt,
 )
 
@@ -78,6 +79,34 @@ class MasterPromptTests(unittest.TestCase):
         bad = {"title": "X", "premise": "Y", "character_bible": "Z", "scenes": [{}]}
         with self.assertRaises(ValueError):
             compose_episode_scene_prompts(bad)
+
+
+    def test_three_beat_microstory_is_bounded_and_keeps_master_prefix(self):
+        story = {
+            "title": "The Vanishing Lunch",
+            "premise": "A student follows a trail of floating crumbs to find a missing lunchbox.",
+            "character_bible": "Kai: yellow hoodie and square glasses; Pip: tiny blue bird.",
+            "scenes": [
+                {"location": "School cafeteria", "action": "Kai sees crumbs floating above an empty lunch table.", "emotional_beat": "Surprise", "camera": "Tight push-in", "continuity": "Kai is centered."},
+                {"location": "School cafeteria", "action": "Kai follows the crumbs as Pip peeks from behind a lunch tray.", "emotional_beat": "Curiosity", "camera": "Low tracking shot", "continuity": "Keep Kai and Pip close together in the center."},
+                {"location": "School cafeteria", "action": "Pip drops the lunchbox from a shelf and Kai catches it.", "emotional_beat": "Relief and delight", "camera": "Close-up reveal", "continuity": "Same designs and central framing."},
+            ],
+        }
+        prompts = compose_three_beat_microstory_prompts(story)
+        master = load_master_prompt()
+        self.assertEqual(len(prompts), 3)
+        self.assertTrue(all(prompt.startswith(master) for prompt in prompts))
+        self.assertIn("Surprise", prompts[0])
+        self.assertIn("Curiosity", prompts[1])
+        self.assertIn("Relief and delight", prompts[2])
+
+    def test_three_beat_microstory_rejects_full_episode_scene_count(self):
+        story = {
+            "title": "Too Long", "premise": "A test", "character_bible": "A character",
+            "scenes": [{}] * 48,
+        }
+        with self.assertRaisesRegex(ValueError, "exactly 3 beats"):
+            compose_three_beat_microstory_prompts(story)
 
 
 if __name__ == "__main__":
