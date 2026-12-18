@@ -138,31 +138,37 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
         attach(obj)
         return obj
 
+    head_pivot=pivot("head pivot",(x,-.04,2.42))
+    def attach_head(obj):
+        obj.parent=head_pivot
+        obj.matrix_parent_inverse=head_pivot.matrix_world.inverted()
+        return obj
+
     attach(cube(name+" torso",(x,0,1.48),(.92,.52,1),clothes,.09))
     attach(cube(name+" belt",(x,-.28,1.08),(.78,.06,.12),accent,.025))
-    attach(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
+    attach_head(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
     if identity=="bully":
-        attach(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),hair,.04))
+        attach_head(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),hair,.04))
         for dx in (-.30,0,.30):
-            attach(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),hair,.025))
+            attach_head(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),hair,.025))
     elif identity=="friend":
-        attach(cube(name+" swept hair",(x,-.02,2.84),(.92,.70,.25),hair,.09))
-        attach(cube(name+" side fringe",(x-.30,-.39,2.70),(.28,.12,.35),hair,.04))
+        attach_head(cube(name+" swept hair",(x,-.02,2.84),(.92,.70,.25),hair,.09))
+        attach_head(cube(name+" side fringe",(x-.30,-.39,2.70),(.28,.12,.35),hair,.04))
         attach(cube(name+" backpack",(x,.30,1.55),(.70,.25,.78),mat(name+" backpack",(.16,.12,.09)),.07))
     elif identity=="boss":
-        attach(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),hair,.035))
-        attach(cube(name+" glasses",(x,-.425,2.48),(.62,.055,.10),accent,.025))
+        attach_head(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),hair,.035))
+        attach_head(cube(name+" glasses",(x,-.425,2.48),(.62,.055,.10),accent,.025))
     else:
         attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),hair,.05))
         attach(cube(name+" jacket stripe",(x,-.285,1.55),(.12,.035,.58),accent,.015))
 
     for ex in (-.18,.18):
-        attach(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
+        attach_head(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
     mouth_size=(.22,.05,.17) if expression in ("shocked","surprised","scared") else ((.24,.05,.045) if expression in ("happy","smiling") else (.17,.045,.055))
-    mouth=attach(cube(name+" mouth",(x,-.39,2.25),mouth_size,dark,.015))
+    mouth=attach_head(cube(name+" mouth",(x,-.39,2.25),mouth_size,dark,.015))
     brow_mat=mat(name+" eyebrows",(.12,.075,.055))
     for ex in (-.18,.18):
-        brow=attach(cube(name+" eyebrow",(x+ex,-.405,2.66),(.23,.07,.055),brow_mat,.02))
+        brow=attach_head(cube(name+" eyebrow",(x+ex,-.405,2.66),(.23,.07,.055),brow_mat,.02))
         if expression in ("angry","determined","focused"):
             brow.rotation_euler[1]=-.28 if ex<0 else .28
         elif expression in ("shocked","surprised","scared"):
@@ -185,6 +191,13 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
         legs.append((hip,side))
 
     end=max(2,int(duration*24))
+    # Head acting keeps attention on the scene partner or the important prop.
+    head_pivot.rotation_mode="XYZ"
+    head_yaw={"left":-.24,"right":.24,"away":math.pi,"three_quarter":.16}.get(str(facing).lower(),0.0)
+    head_pivot.rotation_euler.z=head_yaw
+    head_pivot.keyframe_insert(data_path="rotation_euler",frame=1)
+    head_pivot.rotation_euler.z=head_yaw+(.10 if expression in ("talking","happy") else -.06)
+    head_pivot.keyframe_insert(data_path="rotation_euler",frame=end)
     if pose in ("walking","running"):
         cycles=3 if pose=="walking" else 5
         for obj,side in arms:
@@ -210,6 +223,29 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
             root.location.z=z
             root.keyframe_insert(data_path="location",index=2,frame=frame)
     else:
+        # Dialogue and reactions use visible shoulder gestures rather than a frozen idle pose.
+        if pose in ("talking","pointing","reaching","waving"):
+            mid=max(2,end//2)
+            for shoulder,side in arms:
+                shoulder.rotation_mode="XYZ"
+                if pose=="talking":
+                    values=((1,.10*side),(mid,.58*side),(end,.08*side))
+                    for frame,value in values:
+                        shoulder.rotation_euler[0]=value
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
+                elif pose=="pointing" and side==1:
+                    for frame,value in ((1,-.25),(mid,-1.05),(end,-.72)):
+                        shoulder.rotation_euler[0]=value
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
+                elif pose=="reaching":
+                    for frame,value in ((1,-.15),(mid,-.88),(end,-.65)):
+                        shoulder.rotation_euler[0]=value
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
+                elif pose=="waving" and side==1:
+                    for frame,value in ((1,-.25),(mid,-1.35),(end,-1.05)):
+                        shoulder.rotation_euler[0]=value
+                        shoulder.rotation_euler[1]=-.35
+                        shoulder.keyframe_insert(data_path="rotation_euler",frame=frame)
         for obj,side in arms:
             obj.rotation_mode="XYZ"
             if pose in ("shocked","power_up"):
