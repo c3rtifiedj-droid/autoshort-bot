@@ -24,11 +24,12 @@ jobs:
       - name: Install Blender, FFmpeg, narration, and headless graphics libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg espeak-ng libegl1 libgl1 libegl-mesa0 libglx-mesa0 libgbm1
+          sudo apt-get install -y blender ffmpeg python3-venv libegl1 libgl1 libegl-mesa0 libglx-mesa0 libgbm1
           blender --version
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
-          espeak-ng --version | head -n 1
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check edge-tts
 
       - name: Render complete narrated 10–15 second 3D story
         timeout-minutes: 35
@@ -37,7 +38,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: "surfaceless"
         run: |
-          python3 scripts/render_story_preview.py
+          .venv/bin/python scripts/render_story_preview.py
 
       - name: Validate story duration and streams
         run: |
