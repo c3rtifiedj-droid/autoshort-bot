@@ -10,9 +10,9 @@ Blender 4.x and FFmpeg/FFprobe are required. Blender is open-source and runs loc
 
 ## Current milestone and limitations
 
-This is a procedural 3D foundation, not a finished cinematic animation system. It includes block-style characters, basic pose-specific limb movement, simple location-aware 3D sets, captions, lighting, power-effect particles, and camera framing. More set types, detailed character rigs, lip sync, and richer motion can be added after reviewing actual renders.
+This is a procedural 3D foundation, not a finished cinematic animation system. The Shorts prototype now composes shots natively in 9:16 at 1080x1920, uses portrait-aware camera framing, supports push-in/pull-back/tracking/orbit camera moves, and adds head-turn acting plus talking/pointing/reaching/waving gestures. The characters are still custom block avatars rather than imported Roblox assets; the next quality gate is a real Blender render review for framing, rig behavior, and motion before merging.
 
-A passing Python test does not prove Blender's bpy runtime works. A real single-shot smoke render and a short sample review are required before production.
+A passing Python test does not prove Blender's bpy runtime works. A real vertical single-shot smoke render and a short sample review are required before production. Final output is rejected unless FFprobe confirms 1080x1920 video and both audio/video streams.
 
 ## Safe preview
 
