@@ -105,9 +105,11 @@ Return ONLY valid JSON with this exact schema:
       "pose": "walking | running | talking | shocked | punching | sitting | power_up",
       "expression": "happy | angry | shocked | determined | scared | talking",
       "x_pos": "left | center | right",
+      "facing": "camera | left | right | away | three_quarter",
+      "camera_angle": "front | three_quarter | side | over_shoulder",
       "camera": "wide | medium | closeup",
       "other_character": "none | friend | bully | boss",
-      "other_pose": "idle | laughing | shocked | knocked_back | talking",
+      "other_pose": "idle | laughing | walking | running | shocked | knocked_back | talking",
       "other_expression": "happy | angry | shocked | determined | scared | talking",
       "fx": "none | rain | energy_aura | speed_lines | sparks"
     }}
@@ -158,8 +160,10 @@ Return ONLY valid JSON with this exact schema:
         if line in seen_lines:
             raise RuntimeError(f"Scene {index} repeats an earlier narration line.")
         seen_lines.add(line)
-        scene["facing"] = scene.get("facing", "three_quarter")
-        scene["camera_angle"] = scene.get("camera_angle", "three_quarter")
+        if scene.get("facing") not in {"camera","left","right","away","three_quarter"}:
+            scene["facing"] = "three_quarter"
+        if scene.get("camera_angle") not in {"front","three_quarter","side","over_shoulder"}:
+            scene["camera_angle"] = "three_quarter"
     for key in ("title", "description", "thumbnail_text"):
         if not str(data.get(key, "")).strip():
             raise RuntimeError(f"Gemini story plan is missing {key!r}.")
