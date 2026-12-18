@@ -23,6 +23,9 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn("RENDER_ENGINE: blender3d",workflow)
         self.assertIn('os.getenv("TTS_VOICE", "en-US-ChristopherNeural")',bot_source)
         self.assertNotIn("scenes.append(scenes[-1].copy())",bot_source)
+        self.assertIn("story_formats = [",bot_source)
+        self.assertIn("a believable emotional change",bot_source)
+        self.assertNotIn("3 escalating trials",bot_source)
         self.assertIn("apt-get install -y blender",workflow)
 
     def test_environment_is_procedural_3d(self):
