@@ -113,7 +113,7 @@ def make_environment(prompt):
     for x in (-10,10): cube("Side boundary",(x,.5,.65),(.22,18,1.3),concrete)
     return trim
 
-def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
+def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing="camera"):
     expression=str(expression or pose).lower()
     skin=mat(name+" skin",(.72,.49,.34)); clothes=mat(name+" outfit",outfit_rgb); accent=mat(name+" accent",accent_rgb,.12)
     dark=mat(name+" dark",(.025,.035,.055)); eyes=mat(name+" eyes",(.95,.98,1),emission=.08)
@@ -123,7 +123,23 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
     attach(cube(name+" torso",(x,0,1.48),(.92,.52,1),clothes,.09))
     attach(cube(name+" belt",(x,-.28,1.08),(.78,.06,.12),accent,.025))
     attach(cube(name+" head",(x,-.04,2.42),(.84,.66,.78),skin,.10))
-    attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),dark,.05))
+    if identity == "bully":
+        attach(cube(name+" spiked hair",(x,-.04,2.88),(.94,.70,.28),dark,.04))
+        for dx in (-.30,0,.30):
+            attach(cube(name+" hair spike",(x+dx,-.04,3.08),(.20,.48,.32),dark,.025))
+    elif identity == "friend":
+        attach(cube(name+" swept hair",(x,-.02,2.84),(.92,.70,.25),dark,.09))
+        attach(cube(name+" side fringe",(x-.30,-.39,2.70),(.28,.12,.35),dark,.04))
+    elif identity == "boss":
+        attach(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),dark,.035))
+        attach(cube(name+" glasses",(x,-.425,2.48),(.62,.055,.10),accent,.025))
+    else:
+        attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),dark,.05))
+    if identity == "friend":
+        backpack=mat(name+" backpack",(.16,.12,.09))
+        attach(cube(name+" backpack",(x,.30,1.55),(.70,.25,.78),backpack,.07))
+    if identity == "hero":
+        attach(cube(name+" jacket stripe",(x,-.285,1.55),(.12,.035,.58),accent,.015))
     for ex in (-.18,.18): attach(cube(name+" eye",(x+ex,-.385,2.48),(.085,.045,.1),eyes,.02))
     mouth_size=(.22,.05,.17) if expression in ("shocked","surprised","scared") else ((.24,.05,.045) if expression in ("happy","smiling") else (.17,.045,.055))
     mouth=attach(cube(name+" mouth",(x,-.39,2.25),mouth_size,dark,.015))
@@ -134,10 +150,20 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
         elif expression in ("shocked","surprised","scared"): brow.location.z+=.07
     arms=[]; legs=[]
     for side in (-1,1):
-        arm=cube(name+" arm",(x+side*.63,-.02,1.52),(.29,.4,.88),clothes,.07); attach(arm); arms.append((arm,side))
-        attach(cube(name+" hand",(x+side*.64,-.06,1.02),(.28,.34,.25),skin,.06))
-        leg=cube(name+" leg",(x+side*.24,0,.57),(.36,.42,.78),dark,.06); attach(leg); legs.append((leg,side))
-        attach(cube(name+" shoe",(x+side*.24,-.14,.12),(.5,.6,.22),accent,.05))
+        shoulder=bpy.data.objects.new(name+" shoulder pivot",None); bpy.context.collection.objects.link(shoulder)
+        shoulder.location=(x+side*.48,-.02,1.92); attach(shoulder)
+        arm=cube(name+" arm",(x+side*.63,-.02,1.52),(.29,.4,.88),clothes,.07)
+        arm.parent=shoulder; arm.matrix_parent_inverse=shoulder.matrix_world.inverted()
+        hand=cube(name+" hand",(x+side*.64,-.06,1.02),(.28,.34,.25),skin,.06)
+        hand.parent=shoulder; hand.matrix_parent_inverse=shoulder.matrix_world.inverted()
+        arms.append((shoulder,side))
+        hip=bpy.data.objects.new(name+" hip pivot",None); bpy.context.collection.objects.link(hip)
+        hip.location=(x+side*.24,0,.96); attach(hip)
+        leg=cube(name+" leg",(x+side*.24,0,.57),(.36,.42,.78),dark,.06)
+        leg.parent=hip; leg.matrix_parent_inverse=hip.matrix_world.inverted()
+        shoe=cube(name+" shoe",(x+side*.24,-.14,.12),(.5,.6,.22),accent,.05)
+        shoe.parent=hip; shoe.matrix_parent_inverse=hip.matrix_world.inverted()
+        legs.append((hip,side))
     end=max(2,int(duration*24))
     if pose in ("walking","running"):
         # Several alternating steps per shot make locomotion visibly continuous.
@@ -148,14 +174,14 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
                 frame=1+int((end-1)*step/(cycles*2))
                 # Quarter-cycle samples create alternating forward/back swings.
                 phase=math.sin(step*math.pi/2)
-                obj.rotation_euler[1]=side*(.48*phase)
+                obj.rotation_euler[0]=side*(.48*phase)
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
         for obj,side in legs:
             obj.rotation_mode="XYZ"
             for step in range(cycles*2+1):
                 frame=1+int((end-1)*step/(cycles*2))
                 phase=math.sin(step*math.pi/2)
-                obj.rotation_euler[1]=-side*(.62*phase)
+                obj.rotation_euler[0]=-side*(.62*phase)
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
         # A small forward drift makes walking/running readable in a medium shot.
         stride=.42 if pose=="walking" else .78
@@ -165,14 +191,14 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None):
             root.keyframe_insert(data_path="location",index=0,frame=frame)
     else:
         for obj,side in arms:
-            obj.rotation_mode="XYZ"; obj.rotation_euler[1]=side*(.95 if pose in ("shocked","power_up") else .12)
-            if pose=="punching" and side==1: obj.rotation_euler[1]=-1.25
-            obj.keyframe_insert(data_path="rotation_euler",frame=1); obj.rotation_euler[1]+=.3*side
+            obj.rotation_mode="XYZ"; obj.rotation_euler[0]=side*(.95 if pose in ("shocked","power_up") else .12)
+            if pose=="punching" and side==1: obj.rotation_euler[0]=-1.25
+            obj.keyframe_insert(data_path="rotation_euler",frame=1); obj.rotation_euler[0]+=.3*side
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
         for obj,side in legs:
-            obj.rotation_mode="XYZ"; obj.rotation_euler[1]=.5 if pose=="sitting" else 0
+            obj.rotation_mode="XYZ"; obj.rotation_euler[0]=.5 if pose=="sitting" else 0
             obj.keyframe_insert(data_path="rotation_euler",frame=1)
-            obj.rotation_euler[1]=-.18*side if pose=="punching" else (.5 if pose=="sitting" else 0)
+            obj.rotation_euler[0]=-.18*side if pose=="punching" else (.5 if pose=="sitting" else 0)
             obj.keyframe_insert(data_path="rotation_euler",frame=max(2,end//2))
             obj.rotation_euler[1]=.5 if pose=="sitting" else 0
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
@@ -208,17 +234,27 @@ def main():
     if meta.get("prop") == "glowing_key":
         make_glowing_key()
     pose=str(meta.get("pose","talking")).lower(); x={"left":-2.4,"center":0.0,"right":2.4}.get(meta.get("x_pos"),0.0)
-    character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose))
+    other=meta.get("other_character","none")
+    hero_facing=meta.get("facing","three_quarter")
+    other_x=2.55 if x<.5 else -2.55
+    if other in ("friend","bully","boss") and "facing" not in meta:
+        hero_facing="right" if other_x>x else "left"
+    character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose),hero_facing)
     other=meta.get("other_character","none")
     if other in ("friend","bully","boss"):
         outfit=(.08,.55,.45) if other=="friend" else ((.68,.10,.14) if other=="bully" else (.12,.14,.20))
         other_pose=meta.get("other_pose","idle")
-        character(other.title(),2.55 if x<.5 else -2.55,outfit,(.95,.72,.16),other_pose,cfg.duration,meta.get("other_expression",other_pose))
+        other_facing=meta.get("other_facing","left" if other_x>x else "right")
+        character(other.title(),other_x,outfit,(.95,.72,.16),other_pose,cfg.duration,meta.get("other_expression",other_pose),other_facing)
     world=bpy.data.worlds.new("Night sky"); world.use_nodes=True; world.node_tree.nodes["Background"].inputs["Color"].default_value=(.018,.03,.065,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=.45; bpy.context.scene.world=world
     bpy.ops.object.light_add(type="AREA",location=(-4,-5,8)); key=bpy.context.object; key.data.energy=1650; key.data.shape="DISK"; key.data.size=7; look_at(key,(0,0,1.5))
     bpy.ops.object.light_add(type="AREA",location=(4,1,5)); rim=bpy.context.object; rim.data.energy=1100; rim.data.color=(.18,.42,1); rim.data.size=5; look_at(rim,(0,0,1.5))
-    bpy.ops.object.camera_add(location=(0,-15.5,5)); camera=bpy.context.object; camera.data.lens={"closeup":58,"medium":48}.get(meta.get("camera"),42); look_at(camera,(0,.7,1.55)); bpy.context.scene.camera=camera
+    camera_angle=str(meta.get("camera_angle","three_quarter")).lower()
+    camera_location={"front":(0,-15.5,5),"three_quarter":(-5.5,-14.5,5.4),"side":(-10.5,-10.5,4.8),"over_shoulder":(-3.8,-12.5,4.1)}.get(camera_angle,(0,-15.5,5))
+    bpy.ops.object.camera_add(location=camera_location); camera=bpy.context.object
+    camera.data.lens={"closeup":58,"medium":48}.get(meta.get("camera"),42)
+    look_at(camera,(0,.7,1.55)); bpy.context.scene.camera=camera
     end=max(2,int(cfg.duration*24))
     camera.keyframe_insert(data_path="location",frame=1)
     camera.data.keyframe_insert(data_path="lens",frame=1)
