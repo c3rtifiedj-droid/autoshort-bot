@@ -547,7 +547,7 @@ def render_animated_scene(bg_path: Path, mp3_path: Path, scene_meta: dict, clip_
         raise RuntimeError(f"FFmpeg failed encoding {clip_out}")
 
 def build_full_video(bgs: list[Path], audios: list[Path], scenes: list[dict]) -> None:
-    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+    if os.getenv("RENDER_ENGINE", "blender3d").lower() == "blender3d":
         from blender_renderer import build_full_video_3d
         build_full_video_3d(audios, scenes, FINAL)
         return
@@ -575,7 +575,7 @@ def make_thumbnail(hook_text: str, scene_desc: str, out_path: Path) -> None:
         "no text, no letters, no watermarks, 16:9 widescreen"
     )
     raw_bg = WORK / "thumb_bg.jpg"
-    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+    if os.getenv("RENDER_ENGINE", "blender3d").lower() == "blender3d":
         # Reuse an actual rendered 3D frame; no generated 2D scenery is needed.
         run(["ffmpeg", "-y", "-ss", "00:00:05", "-i", str(FINAL), "-frames:v", "1", str(raw_bg)])
         img = Image.open(raw_bg).convert("RGBA").resize((1280, 720), Image.Resampling.LANCZOS)
@@ -689,7 +689,7 @@ def main() -> None:
     log(f"Title: {plan['title']} | Thumbnail Hook: {plan.get('thumbnail_text')}")
 
     # Blender builds the sets itself, so skip unused 2D scene-image generation.
-    if os.getenv("RENDER_ENGINE", "2d").lower() == "blender3d":
+    if os.getenv("RENDER_ENGINE", "blender3d").lower() == "blender3d":
         bgs = []
     else:
         bgs = generate_all_backgrounds(plan["scenes"])
