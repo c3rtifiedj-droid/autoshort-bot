@@ -45,6 +45,23 @@ jobs:
             throw "OpenCode CLI installer is missing from the checked-out repository."
           }
           & $installer
+      - name: Validate PowerShell setup scripts
+        shell: powershell
+        run: |
+          $files = @(
+            (Join-Path $env:GITHUB_WORKSPACE "scripts/install-opencode-cli.ps1"),
+            (Join-Path $env:GITHUB_WORKSPACE "scripts/inspect-opencode-connections.ps1")
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax validation failed: $file"
+            }
+            Write-Host "PowerShell syntax OK: $(Split-Path $file -Leaf)"
+          }
       - name: Inspect provider auth and MCP configuration without exposing details
         shell: powershell
         run: |
