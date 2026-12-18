@@ -4,7 +4,7 @@ This documents the planned local-GPU generation path for the Roblox Shorts proje
 
 ## Selected models (Wan excluded)
 
-The project is now testing **CogVideoX-2B as the sole candidate**. FramePack and Helios are not being installed as backups. This is a candidate selection, not a compatibility claim.
+The project previously tested **CogVideoX-2B as its sole candidate**, but the official tokenizer measurement has now ruled it out. No local video model is currently approved. Wan remains excluded. Do not install or download any model until a candidate passes both prompt and hardware checks.
 
 1. **FramePack** — official project states RTX 30/40/50 series and at least 6 GB VRAM. It downloads more than 30 GB of model data. The 6 GB GPU figure is a minimum, not a guarantee of smooth operation. The official project notes that it is desktop software and does not provide a hosted generation service.
    - Official repository: https://github.com/lllyasviel/FramePack
@@ -24,7 +24,7 @@ The project is now testing **CogVideoX-2B as the sole candidate**. FramePack and
 - 93.4 GB free on the 512 GB NVMe SSD
 - Windows page file: 11.5 GB allocated; about 436 MB in use at the time of the check
 
-This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. The latest check showed about 6.0–6.4 GB available system RAM. The project now applies a conservative 8 GB available-RAM and 40 GB free-disk gate before installing any model; these are project safety thresholds, not official CogVideoX minimums. The current machine does not yet pass the RAM gate. CogVideoX-2B Diffusers is the only candidate under consideration. The current model card reports starting VRAM around 3.6 GB with TorchAO INT8 and 4 GB for Diffusers FP16, but explicitly says its memory tests were not performed on the user's exact hardware class. Another model-card revision documented a higher INT8 figure (7.8 GB), so the lower number must be treated as a best-case starting estimate, not a guarantee. INT8 also reduces inference speed. CogVideoX outputs 6-second clips at 8 FPS and 720x480; a 10–15 second finished short would likely need multiple generated clips plus editing. The project must measure real runtime and memory use on this PC before promising three finished videos per day. No model download or generation should start until the preflight passes. If the model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
+The latest check showed about 6.0–6.4 GB available system RAM; the project requires 8 GB available RAM and 40 GB free disk before any model setup. The machine does not yet pass the RAM gate. CogVideoX-2B is now explicitly ruled out: its official tokenizer measures the unchanged fixed master prompt at 597 tokens, exceeding its 226-token limit by 371 tokens before story-specific content. Do not truncate or rewrite the prompt to fit. Other researched paths are also blocked: official AnimateDiff guidance reports about 13 GB VRAM; Stable Video Diffusion is image-to-video and its model card says it cannot be controlled through text; FreeVideo's MiniMax H3 implementation documents an 8 GB VRAM minimum, above this GPU's 6 GB; and MiniMax H3's current open-weight license excludes US downloads. These are independent blockers, not reasons to try an unverified install. No model download or generation should start until a candidate passes the prompt, license, RAM, disk, and VRAM checks. If no candidate passes, keep AI generation disabled rather than silently switching to a paid service.
 
 ## Vertical framing constraint
 
@@ -85,19 +85,19 @@ The hardware-check workflow is manual-only and targets the trusted Windows self-
 
 No model is considered production-ready just because its package installs or its inference script exits successfully.
 
-## Prompt-length compatibility blocker
+## Prompt-length compatibility result
 
-The canonical fixed master prompt currently contains roughly 599 whitespace-separated words before any story-specific fields are appended. The official CogVideoX-2B model card lists a 226-token prompt limit. The exact token count must be measured with the model's own tokenizer, but the fixed prefix alone is clearly at high risk of exceeding that limit; if the model truncates input, later story actions and continuity instructions may be lost. This conflicts with the requirement to pass the complete, unchanged master prompt to every backend.
+The unchanged canonical fixed master prompt was measured with CogVideoX-2B's official T5 tokenizer in GitHub Actions. It is **597 tokens**, versus the model's **226-token limit**. That is 371 tokens over the limit before any episode or scene details are added. The official tokenizer also emitted its maximum-sequence-length warning. CogVideoX-2B is therefore incompatible with the required exact prompt. It is blocked; no inference adapter or model download should be added for it.
 
-Do not silently truncate, summarize, or rewrite the canonical master prompt for CogVideoX. Before implementing or running inference, add a tokenizer-based preflight that measures the complete prompt and fails closed when it exceeds the supported limit. If it does, keep CogVideoX blocked unless a documented, tested approach can preserve the exact shared prompt and all story-specific instructions without truncation. Do not change the master prompt just to make this model fit.
-
+Do not silently truncate, summarize, split, or rewrite the canonical master prompt to make a model accept it. A future candidate must demonstrate that it accepts the entire unchanged master prompt plus story-specific instructions without losing content. If no candidate supports that, the AI backend remains blocked.
 
 ### Tokenizer preflight implementation
 
-- `scripts/cogvideox_prompt_preflight.py` now measures a prompt with a caller-supplied tokenizer, with special tokens enabled and truncation explicitly disabled.
+- `scripts/cogvideox_prompt_preflight.py` measures a prompt with a caller-supplied tokenizer, with special tokens enabled and truncation explicitly disabled.
 - The default CogVideoX-2B limit is 226 tokens. Prompts over the limit raise an error before inference; the helper never clips or rewrites text.
-- The helper does not install packages, download tokenizer/model files, or activate a backend. A future adapter must load the exact tokenizer for the selected model revision and run this check on the complete composed prompt before any GPU work.
-- Unit tests use a fake tokenizer to verify the boundary and fail-closed behavior. They validate the guard logic, not the actual CogVideoX tokenizer count. The exact canonical prompt token count remains unmeasured until the official tokenizer is available locally.
+- `scripts/measure_cogvideox_master_prompt.py` loads only the official tokenizer assets, not video model weights, and reports the canonical prompt token count.
+- The GitHub Actions tokenizer check completed successfully and measured 597 tokens. The check reports model incompatibility without failing unrelated repository tests.
+- Unit tests verify the fail-closed boundary behavior. The official tokenizer measurement is recorded above.
 
 ### Final-video metadata validator
 
@@ -105,3 +105,16 @@ Do not silently truncate, summarize, or rewrite the canonical master prompt for 
 - It rejects missing video or audio streams, invalid dimensions, landscape output, non-finite durations, and durations outside the 9–15 second acceptance target.
 - The helper is metadata-only: the eventual preview pipeline must still decode/sample frames and visually inspect the actual 9:16 crop to catch black frames, missing action, or clipped characters.
 - Unit tests cover valid portrait output with audio, missing streams, invalid dimensions, landscape output, non-finite/out-of-range duration, and the exception helper. These tests do not claim that any AI-generated clip has passed visual acceptance.
+
+## Alternative backend screening (December 2026)
+
+The following options were screened against the fixed prompt, 6 GB RTX 3050, 16 GB system RAM, free-only automation requirement, and US location. None is approved:
+
+- **AnimateDiff:** the official project README says inference usually requires about 13 GB VRAM. This exceeds the available 6 GB. Do not select it for this PC.
+- **Stable Video Diffusion:** the official model card describes image-to-video generation and explicitly says it cannot be controlled through text. It cannot directly consume the required story prompt as a text-to-video backend.
+- **FreeVideo / MiniMax H3:** FreeVideo's project documentation says its low-memory path requires at least 8 GB VRAM and 16 GB RAM. The RTX 3050 has only 6 GB VRAM. Separately, MiniMax's current open-weight license excludes the United States from direct weight downloads. Do not attempt to download the local weights from the US.
+- **Hosted MiniMax H3:** the official materials describe API access, but this project requires free, repeatable, fully automated generation. A hosted API is not approved unless its pricing and free allowance are verified to support the required three daily runs with no surprise charges.
+
+Sources: [AnimateDiff official repository](https://github.com/guoyww/AnimateDiff), [Stable Video Diffusion model card](https://huggingface.co/stabilityai/stable-video-diffusion-img2vid-xt), [FreeVideo project](https://github.com/FlashML-org/FreeVideo), [MiniMax H3 deployment and license notes](https://design.minimax.io/h3).
+
+**Decision:** No currently verified local AI video backend meets all requirements on this PC. Keep the AI backend inactive. Continue improving the prompt composer, validation, and isolated preview plumbing; do not install weights, pay for APIs, change the canonical prompt, or enable publishing as a workaround.
