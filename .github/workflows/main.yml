@@ -32,7 +32,7 @@ jobs:
       - name: Install FFmpeg and Python packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-bebas-neue
+          sudo apt-get install -y blender ffmpeg fonts-bebas-neue libegl1 libgl1 libegl-mesa0 libglx-mesa0 libgbm1
           python -m pip install --upgrade pip
           pip install google-genai edge-tts requests google-api-python-client google-auth pillow "yt-dlp[default]"
       - name: Run publishing safeguard tests
@@ -49,6 +49,10 @@ jobs:
           PUBLISH_TIMEZONE: America/New_York
           PUBLISH_LEDGER_BRANCH: main
           PUBLISH_LEDGER_PATH: state/publish_ledger.json
+          RENDER_ENGINE: blender3d
+          BLENDER_BIN: blender
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
           POSTING_PAUSED: ${{ vars.POSTING_PAUSED }}
           SCHEDULE_SLOT: ${{ github.event.schedule || 'manual' }}
         run: python safe_runner.py
