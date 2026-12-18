@@ -145,10 +145,33 @@ A separate non-AI, code-based renderer is now being smoke-tested without changin
 
 - Candidate: [yuzhang-zhong/roblox-style-video](https://github.com/yuzhang-zhong/roblox-style-video), pinned to tag `v1.15.0` and its MIT license.
 - It renders blocky Roblox-inspired 3D scenes locally with Node.js 18+ and FFmpeg; no Roblox Studio, Blender, video-generation API key, or npm dependency install is required for its default renderer.
-- The isolated workflow `.github/workflows/roblox-style-renderer-smoke.yml` runs a bundled sample on GitHub-hosted Ubuntu, at draft quality, and stores the result as a short-lived Actions artifact. It is triggered by pushes to this feature branch or manually.
+- The isolated workflow `.github/workflows/roblox-style-renderer-smoke.yml` first passed a bundled draft sample, then was upgraded to test the renderer's acting-rich subway sample at standard cinematic quality. It stores the result as a short-lived Actions artifact and is triggered by pushes to this feature branch or manually.
 - This is a renderer smoke test only. It does not use our Gemini story planner, Edge TTS voiceovers, or 48-scene production plan. It does not alter the scheduled workflow, replace Blender, publish, or access YouTube credentials.
 - The external project is a rendering engine/agent skill, not an AI video generator. Its README documents a local 3D animatic renderer and separately optional paid external video services. We are using only the free local renderer.
 - The current production prompt and 48-scene story schema have not yet been adapted to its episode format. That integration is a later step only if the sample render passes and its visual quality is acceptable.
 - First CI attempt rendered all 360 draft frames but exited with Node code 13 during FFmpeg finalization, so no artifact was produced. The smoke workflow now applies a narrowly scoped CI patch that removes FFmpeg's redundant output-duration cap (the renderer already supplies an exact, frame-count-bounded input) and disables optional GIF/publish-kit extras. This is a diagnostic workaround, not a change to the upstream renderer or production pipeline; the rerun must still complete and produce a playable MP4 before the candidate can pass.
 
 The first smoke test must pass before any integration work. A successful sample render alone does not prove the existing story pipeline can be converted, that three daily production runs fit the free runner budget/time, or that the output meets the desired cinematic quality.
+
+
+## Visual reference and animation-quality gate (December 2026)
+
+The two user-provided reference videos have been inspected locally:
+
+- The first is a creator-process explainer. Its visible formula emphasizes an impossible/strong premise, fast narration, and a new visual beat roughly every second. Treat this as guidance for storytelling/editing rhythm, not as the desired final animation style.
+- The second is the visual target: stylized Roblox character drama with consistent cast designs, expressive face close-ups, readable character names/captions, warm detailed interiors, varied shot sizes, and purposeful scene changes. The target is an original story and original cast, not a recreation of the reference plot or characters.
+
+The first renderer smoke artifact was technically valid (15 seconds, 720x1280, 24 fps), but its contact sheet showed limited acting and mostly static staging. It is a technical pass only, **not** a visual-quality pass.
+
+The next isolated benchmark now uses the upstream `examples/subway-acting-versus-baseline/acting_rich_spec.json` at `standard` quality and `cinematic` style. The upstream renderer documents full-frame character animation at the output frame rate, eased/smooth motion by default, optional spring/bounce motion, expressive acting overlays, and cinematic camera/editing tools. This is a better test of its capabilities than the geometry-heavy bundled sample, but it is still not evidence that the user's production stories have passed.
+
+Acceptance review must inspect the actual MP4 and include:
+- continuous motion at normal playback speed (not just attractive still frames);
+- smooth eased body and camera movement without pose snapping, foot sliding, or unwanted jitter;
+- clear anticipation, readable gestures, reactions, and follow-through;
+- facial expression and gaze changes that match the story beat;
+- consistent character appearance and clean staging without clipping or occlusion;
+- purposeful close-ups, wide shots, and camera moves;
+- readable captions and a coherent story with a hook, escalation, and payoff.
+
+Do not claim "professional animation" based only on 24 fps metadata or a successful render. If the acting-rich sample still looks stiff, compare its motion at normal speed and inspect the renderer's animation curves/acting settings before integrating it. Keep production on Blender, keep the canonical story prompt unchanged, and keep publishing paused until a separate end-to-end story adapter and quality test pass.
