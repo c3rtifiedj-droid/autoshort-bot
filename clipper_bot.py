@@ -184,7 +184,9 @@ def main() -> None:
     clips = find_viral_clips(mp4, NUM_CLIPS)
     for idx, clip in enumerate(clips):
         short_mp4 = render_vertical_clip(mp4, clip, idx)
-        if os.getenv("SKIP_UPLOAD") != "1":
+        if os.getenv("SKIP_UPLOAD", "1") != "1":
+            if os.getenv("POSTING_PAUSED", "true").strip().lower() in {"1", "true", "yes", "on"}:
+                raise RuntimeError("Short uploads are paused by POSTING_PAUSED.")
             upload_short(short_mp4, clip)
 
 if __name__ == "__main__":
