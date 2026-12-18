@@ -69,6 +69,10 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn('(video.get("width"),video.get("height"))!=(1080,1920)',renderer.replace(" ",""))
         self.assertIn("WIDTH, HEIGHT, FPS = 1080, 1920, 24",bot)
         self.assertIn('camera_move": "push_in | pull_back | track | orbit"',bot)
+        self.assertIn('"robot":(.22,.30,.38)',scene)
+        self.assertIn('other in ("friend","bully","boss","robot")',scene)
+        self.assertIn('"other_character": "robot"', (ROOT/"scripts/render_roblox_short_preview.py").read_text(encoding="utf-8"))
+        self.assertIn('"other_character": "none | friend | bully | boss | robot"',bot)
 
     def test_caption_is_camera_parented(self):
         source=(ROOT/"blender_scene.py").read_text(encoding="utf-8")
