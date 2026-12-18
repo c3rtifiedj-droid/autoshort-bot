@@ -4,7 +4,10 @@ from __future__ import annotations
 import asyncio
 import os
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import edge_tts
 from blender_renderer import build_full_video_3d
