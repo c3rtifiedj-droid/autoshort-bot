@@ -1,4 +1,5 @@
 import unittest
+from collections import UserDict
 
 from scripts.cogvideox_prompt_preflight import (
     COGVIDEOX_2B_PROMPT_TOKEN_LIMIT,
@@ -23,6 +24,12 @@ class CogVideoXPromptPreflightTests(unittest.TestCase):
         self.assertEqual(count_prompt_tokens("exact prompt", tokenizer), 42)
         self.assertEqual(tokenizer.calls[0][1]["truncation"], False)
         self.assertTrue(tokenizer.calls[0][1]["add_special_tokens"])
+
+    def test_accepts_huggingface_style_mapping_output(self):
+        class HuggingFaceStyleTokenizer:
+            def __call__(self, prompt, **kwargs):
+                return UserDict({"input_ids": list(range(17))})
+        self.assertEqual(count_prompt_tokens("prompt", HuggingFaceStyleTokenizer()), 17)
 
     def test_accepts_prompt_at_limit(self):
         tokenizer = FakeTokenizer(COGVIDEOX_2B_PROMPT_TOKEN_LIMIT)
