@@ -57,6 +57,8 @@ class BlenderRendererTests(unittest.TestCase):
         self.assertIn('camera.data.sensor_fit="VERTICAL"',scene)
         self.assertIn('move=str(meta.get("camera_move","push_in")).lower()',scene)
         self.assertIn('"orbit"',scene)
+        self.assertIn('head_pivot=pivot("head pivot"',scene)
+        self.assertIn('pose in ("talking","pointing","reaching","waving")',scene)
         self.assertIn("scale=1080:1920",renderer)
         self.assertIn('(video.get("width"),video.get("height"))!=(1080,1920)',renderer.replace(" ",""))
         self.assertIn("WIDTH, HEIGHT, FPS = 1080, 1920, 24",bot)
