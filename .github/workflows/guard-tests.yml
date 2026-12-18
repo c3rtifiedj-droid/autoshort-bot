@@ -9,6 +9,7 @@ on:
       - "blender_scene.py"
       - "BLENDER_3D.md"
       - "scripts/render_story_preview.py"
+      - "scripts/render_roblox_short_preview.py"
       - "safe_runner.py"
       - "clipper_bot.py"
       - "tests/**"
