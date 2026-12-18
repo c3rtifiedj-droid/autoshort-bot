@@ -149,7 +149,7 @@ def render_vertical_clip(source_mp4: Path, clip: dict, index: int) -> Path:
     out_clip = WORK / f"short_{index + 1}.mp4"
 
     # Blurred background fill + sharp centered video + bold top hook text.
-    hook = re.sub(r"[^A-Za-z0-9 ?!'-]", "", str(clip.get("hook_banner", "WATCH TILL THE END")).upper())[:32]
+    hook = re.sub(r"[^A-Za-z0-9 ?!'-]", "", str(clip.get("hook_banner", "WATCH TILL THE END")).upper())[:32].replace(chr(39), "")
     vf = (
         f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
         f"crop={WIDTH}:{HEIGHT},boxblur=25:5[bg];"
