@@ -1,14 +1,8 @@
 name: Local AI video GPU hardware check
 
 on:
+  # Available after this workflow is merged into the repository's default branch.
   workflow_dispatch:
-  push:
-    branches:
-      - feature/local-ai-video-backends
-    paths:
-      - "LOCAL_AI_VIDEO.md"
-      - "scripts/check_local_ai_hardware.py"
-      - ".github/workflows/local-ai-video-hardware-check.yml"
 
 permissions:
   contents: read
@@ -19,8 +13,8 @@ concurrency:
 
 jobs:
   diagnose-local-gpu:
-    # This job intentionally waits until the owner registers a trusted Windows
-    # self-hosted runner with these labels. It never falls back to hosted compute.
+    # This job intentionally targets only the owner's trusted Windows GPU runner.
+    # It never falls back to paid hosted compute.
     runs-on: [self-hosted, Windows, X64, gpu]
     timeout-minutes: 5
     steps:
