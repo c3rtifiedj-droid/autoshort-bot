@@ -53,7 +53,7 @@ SCENES = [
 NARRATION = [
     "Maya found a glowing key.",
     "Leo knew its secret.",
-    "A tiny robot played one note.",
+    "A robot played one note.",
     "The whole room lit up.",
 ]
 
