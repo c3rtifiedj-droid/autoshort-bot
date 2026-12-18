@@ -137,3 +137,17 @@ There is an important automation gap: Roblox's documented CLI supports opening p
 4. Switch only if the Studio prototype produces a valid 9:16 MP4 repeatedly and can run without manual intervention. If it cannot, improve the Blender rig and sets rather than replacing a working renderer with an unverified one.
 
 A 2.5D still-image slideshow is not selected as the main replacement: it would be easier to render, but would risk the exact slideshow-like result the fixed master prompt rejects, and the project does not yet have a verified free image-generation API with dependable quotas and character continuity.
+
+
+## Separate code-renderer experiment (December 2026)
+
+A separate non-AI, code-based renderer is now being smoke-tested without changing production:
+
+- Candidate: [yuzhang-zhong/roblox-style-video](https://github.com/yuzhang-zhong/roblox-style-video), pinned to tag `v1.15.0` and its MIT license.
+- It renders blocky Roblox-inspired 3D scenes locally with Node.js 18+ and FFmpeg; no Roblox Studio, Blender, video-generation API key, or npm dependency install is required for its default renderer.
+- The isolated workflow `.github/workflows/roblox-style-renderer-smoke.yml` runs a bundled sample on GitHub-hosted Ubuntu, at draft quality, and stores the result as a short-lived Actions artifact. It is triggered by pushes to this feature branch or manually.
+- This is a renderer smoke test only. It does not use our Gemini story planner, Edge TTS voiceovers, or 48-scene production plan. It does not alter the scheduled workflow, replace Blender, publish, or access YouTube credentials.
+- The external project is a rendering engine/agent skill, not an AI video generator. Its README documents a local 3D animatic renderer and separately optional paid external video services. We are using only the free local renderer.
+- The current production prompt and 48-scene story schema have not yet been adapted to its episode format. That integration is a later step only if the sample render passes and its visual quality is acceptable.
+
+The first smoke test must pass before any integration work. A successful sample render alone does not prove the existing story pipeline can be converted, that three daily production runs fit the free runner budget/time, or that the output meets the desired cinematic quality.
