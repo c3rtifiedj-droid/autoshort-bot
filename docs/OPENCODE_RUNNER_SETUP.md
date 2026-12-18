@@ -1,37 +1,42 @@
 # OpenCode self-hosted runner setup
 
-The earlier diagnostics found that the Windows runner account could not find the OpenCode CLI. Having the OpenCode desktop app connected to MCP does not by itself put the standalone CLI on the runner's PATH. The diagnostics workflow now runs on pushes to this setup branch, so it can report runner readiness without merging the PR.
+The Windows Actions runner needs its own OpenCode CLI, provider authentication, and MCP configuration. Having the OpenCode desktop app connected to MCP does not automatically make those settings available to the runner process.
 
-## Install the CLI
+## CLI installation
 
-From the repository root, open PowerShell and run:
+The diagnostics workflow installs the official Windows x64 standalone CLI into the current Windows user's .opencode/bin directory, adds it to that user's PATH, and verifies the CLI version. It does not change credentials or MCP settings.
 
-\`\`\`powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install-opencode-cli.ps1
-\`\`\`
+If the GitHub Actions runner is running as a Windows service, it must run under the same Windows account that owns the OpenCode CLI and configuration. Restart the runner after any PATH or account-configuration changes.
 
-The script downloads the official Windows x64 standalone CLI into \`%USERPROFILE%\.opencode\bin\`, adds that directory to the current user's PATH, and verifies \`opencode --version\`. It does not change OpenCode credentials or MCP settings.
+## Provider authentication and MCP
 
-Then close and reopen PowerShell and verify:
+OpenCode stores provider authentication and MCP configuration separately from the desktop application's general availability. The diagnostics now run these read-only commands under the runner account:
 
-\`\`\`powershell
-opencode --version
-\`\`\`
+    opencode auth list
+    opencode mcp list
 
-If the GitHub Actions runner is running as a Windows service, restart that runner service so it picks up the updated user PATH. The runner must run under the same Windows account that received the CLI installation.
+The workflow deliberately hides their output so it cannot expose local configuration or account details. These commands only enumerate saved provider-auth and MCP configuration; they do not log in, change accounts, call a model, or prove that a model request or Roblox Studio operation works.
 
-## Other required tools
+Official CLI reference: https://opencode.ai/docs/cli/providers/
 
-The merged \`scripts/install-video-prerequisites.ps1\` installs Node.js LTS and FFmpeg. Run it separately, then reopen PowerShell and verify:
+If either listing shows no configured entry, the runner account still needs the relevant provider login or MCP server configuration. Do not paste credentials, tokens, cookies, or private configuration into chat or commit them to GitHub. Configure them locally under the Windows account that runs Actions.
 
-\`\`\`powershell
-node --version
-npm --version
-ffmpeg -version
-\`\`\`
+## Video prerequisites
 
-The diagnostics checks both skills in the runner account and repository workspace. A skill visible in the OpenCode desktop session is not automatically available to the separate Actions runner. The stick-figure skill still needs to be installed from the supplied Kaz Studio archive using the merged installer if the runner check reports it missing. Python 3.10+ is also required by the stick-figure voice/render setup and is now included in the diagnostics.
+The runner diagnostics have confirmed Python 3.15.2, Node.js v26.15.1, and FFmpeg 9.1 are present on the runner. The stick-figure setup still needs its Node packages, Playwright Chromium, Python voice dependencies, and model files before its sample render can run.
 
-## Safety
+The merged scripts/install-video-prerequisites.ps1 installs Node.js LTS and FFmpeg when they are missing. Verify with:
 
-These setup steps do not run either video skill, change the publishing pause, or upload anything. The diagnostics only inspect installed tools and skill files. Keep publishing paused until both local render smoke tests pass and publishing is separately authorized.
+    node --version
+    npm --version
+    ffmpeg -version
+
+## Safety and next verification
+
+The diagnostics do not run either video skill, change the publishing pause, upload anything, or publish. A successful CLI/MCP listing is only a configuration check. The next real gates are:
+
+1. A local stick-figure sample render.
+2. A harmless Roblox Studio MCP smoke test in a disposable place.
+3. A two-sentence Roblox scene render and MP4 assembly test.
+
+Keep publishing paused until both local render smoke tests pass and publishing is separately authorized.
