@@ -380,7 +380,10 @@ def main():
             a=math.tau*i/12; orb=sphere("Floating energy orb",(x+math.cos(a)*1.2,-.55,1.8+math.sin(a)*1.2),(.075,)*3,glow)
             orb.keyframe_insert(data_path="location",frame=1); orb.location.z+=.35; orb.keyframe_insert(data_path="location",frame=end)
     s=bpy.context.scene; s.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version>=(4,2,0) else "BLENDER_EEVEE"
-    s.render.resolution_x=1080; s.render.resolution_y=1920; s.render.resolution_percentage=100; s.render.fps=24
+    s.render.resolution_x=1080; s.render.resolution_y=1920; s.render.resolution_percentage=max(25,min(100,int(os.getenv("BLENDER_RENDER_SCALE","100")))); s.render.fps=24
+    # EEVEE temporal samples are the dominant cost on software-rendered CI runners.
+    if hasattr(s,"eevee") and hasattr(s.eevee,"taa_render_samples"):
+        s.eevee.taa_render_samples=max(1,int(os.getenv("BLENDER_EEVEE_SAMPLES","64")))
     s.frame_start=1; s.frame_end=max(48,end)
     s.render.pixel_aspect_x=1; s.render.pixel_aspect_y=1
     # Smooth motion between authored keys; no abrupt linear camera or limb snaps.
