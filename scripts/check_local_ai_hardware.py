@@ -30,7 +30,7 @@ def main() -> int:
         "cpu_architecture": platform.machine(),
         "system_ram_gb": None,
         "available_ram_gb": None,
-        "cogvideox_preflight": "NOT_CHECKED",
+        "hardware_headroom": "NOT_CHECKED",
         "nvidia_smi_available": shutil.which("nvidia-smi") is not None,
         "nvidia_smi": None,
         "torch_available": False,
@@ -87,17 +87,17 @@ def main() -> int:
     except OSError as exc:
         report["disk_error"] = str(exc)
 
-    # Conservative project gate, not a vendor-published minimum: require 8 GB
-    # available system RAM and 40 GB free disk before attempting model setup.
+    # Conservative project gate for read-only hardware diagnostics only.
+    # Passing this does not approve any model, install, or generation.
     available_ram = report.get("available_ram_gb")
     free_disk = report.get("free_disk_gb")
     if isinstance(available_ram, (int, float)) and isinstance(free_disk, (int, float)):
         if available_ram >= 8 and free_disk >= 40 and report["nvidia_smi_available"]:
-            report["cogvideox_preflight"] = "READY_FOR_ISOLATED_SETUP_ONLY"
+            report["hardware_headroom"] = "READ_ONLY_DIAGNOSTIC_READY"
         else:
-            report["cogvideox_preflight"] = "HOLD_FOR_MORE_HEADROOM"
+            report["hardware_headroom"] = "HOLD_FOR_MORE_HEADROOM"
     else:
-        report["cogvideox_preflight"] = "INCOMPLETE_DIAGNOSTIC"
+        report["hardware_headroom"] = "INCOMPLETE_DIAGNOSTIC"
 
     print(json.dumps(report, indent=2))
     if not report["nvidia_smi_available"]:
@@ -106,8 +106,8 @@ def main() -> int:
     if report["torch_available"] and not report["cuda_available"]:
         print("RESULT: PyTorch is installed but CUDA is unavailable.")
         return 1
-    print("RESULT: Diagnostic completed. Preflight: " + str(report["cogvideox_preflight"]) + ".")
-    print("This is not a model installation or generation test.")
+    print("RESULT: Diagnostic completed. Hardware headroom: " + str(report["hardware_headroom"]) + ".")
+    print("This is read-only hardware information only; it does not approve a model, installation, or generation.")
     return 0
 
 
