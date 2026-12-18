@@ -73,7 +73,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\render-stick-figure.ps1 -Proj
 Use the same render script for generated projects. Keep the original engine/make.sh for Unix environments; the repository's PowerShell wrapper provides the Windows path.
 
 '@
-    $stickSkill = [regex]::Replace($stickSkill, '(?s)## First use.*?(?=## How it fits together)', $qwenFirstUse)
+    $firstUsePattern = '(?s)## First use.*?(?=## How it fits together)'
+    if (-not [regex]::IsMatch($stickSkill, $firstUsePattern)) {
+        throw "Could not find the expected First use section and How it fits together heading in the stick-figure skill. The original skill file was left unchanged."
+    }
+    $stickSkill = [regex]::Replace($stickSkill, $firstUsePattern, $qwenFirstUse, 1)
     Set-Content -LiteralPath $stickSkillFile -Value $stickSkill -Encoding UTF8
 
     Write-Host ""
