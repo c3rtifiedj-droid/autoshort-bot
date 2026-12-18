@@ -1,0 +1,32 @@
+name: Local AI video GPU hardware check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/local-ai-video-backends
+    paths:
+      - "LOCAL_AI_VIDEO.md"
+      - "scripts/check_local_ai_hardware.py"
+      - ".github/workflows/local-ai-video-hardware-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-ai-video-hardware-check
+  cancel-in-progress: true
+
+jobs:
+  diagnose-local-gpu:
+    # This job intentionally waits until the owner registers a trusted Windows
+    # self-hosted runner with these labels. It never falls back to hosted compute.
+    runs-on: [self-hosted, Windows, X64, gpu]
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted project code
+        uses: actions/checkout@v4
+
+      - name: Run read-only GPU and system-memory diagnostic
+        shell: pwsh
+        run: python scripts/check_local_ai_hardware.py
