@@ -71,7 +71,7 @@ The hardware-check workflow is manual-only and targets the trusted Windows self-
 
 - The canonical prompt composer is now called by the story planner. Each generated plan must include a premise and a character bible; the bot adapts its existing shot fields into one shared-style prompt per scene and stores them as `scene_prompts`.
 - These prompts are currently prepared data only. The production renderer does not consume them, and no local text-to-video inference adapter is connected.
-- CogVideoX-2B is the sole candidate, but it has not completed a real generation test on the RTX 3050 and is not an active backend. No daily three-generation reliability claim is made until repeated local tests pass.
+- CogVideoX-2B is not an active backend: it is blocked by the fixed-prompt token limit and has not completed a real generation test on the RTX 3050. FramePack and Helios-Distilled are also not approved. No local inference adapter is connected, and no daily three-generation reliability claim is made.
 - The current production workflow still renders with Blender. Do not describe this branch as AI-video production-ready until that path is replaced and a sample passes the gates below.
 
 ## Acceptance gates before a model becomes active
