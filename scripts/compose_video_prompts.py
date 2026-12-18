@@ -164,8 +164,21 @@ def compose_three_beat_microstory_prompts(story: dict[str, Any]) -> list[str]:
     if not isinstance(scenes, list) or len(scenes) != 3:
         actual = len(scenes) if isinstance(scenes, list) else "not a list"
         raise ValueError(f"Microstory must contain exactly 3 beats; got {actual}.")
+    locations = [str(scene.get("location", "")).strip() for scene in scenes if isinstance(scene, dict)]
+    if len(locations) != 3 or any(not location for location in locations):
+        raise ValueError("Every microstory beat must specify its location.")
+    if len({location.casefold() for location in locations}) != 1:
+        raise ValueError("Microstory beats must stay in one consistent location.")
+
     prompts = compose_episode_scene_prompts(story)
     master = load_master_prompt()
+    crop_guidance = (
+        "\\n\\nVERTICAL CROP SAFETY: The source video is landscape and will be center-cropped "
+        "to 9:16. Keep every important character, face, and story prop tightly grouped "
+        "inside the exact center of the frame; do not place story-critical action near "
+        "the left or right edges. Compose for the narrow central crop, not the full landscape frame."
+    )
+    prompts = [prompt + crop_guidance for prompt in prompts]
     if any(not prompt.startswith(master) for prompt in prompts):
         raise ValueError("Every microstory beat must retain the canonical master prompt.")
     return prompts
