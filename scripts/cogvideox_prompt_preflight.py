@@ -5,6 +5,7 @@ This module deliberately does not download models or install dependencies.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 
@@ -20,7 +21,7 @@ def count_prompt_tokens(prompt: str, tokenizer: Any) -> int:
         add_special_tokens=True,
         truncation=False,
     )
-    if not isinstance(encoded, dict) or "input_ids" not in encoded:
+    if not isinstance(encoded, Mapping) or "input_ids" not in encoded:
         raise ValueError("Tokenizer did not return input_ids; cannot validate prompt.")
     input_ids = encoded["input_ids"]
     # Hugging Face tokenizers may return a single sequence or a batch.
