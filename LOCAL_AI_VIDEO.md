@@ -102,6 +102,6 @@ Do not silently truncate, summarize, or rewrite the canonical master prompt for 
 ### Final-video metadata validator
 
 - `scripts/validate_short_video.py` validates FFprobe-style metadata without importing FFmpeg bindings or installing dependencies.
-- It rejects missing video streams, invalid dimensions, landscape output, and durations outside the 9–15 second acceptance target.
+- It rejects missing video or audio streams, invalid dimensions, landscape output, non-finite durations, and durations outside the 9–15 second acceptance target.
 - The helper is metadata-only: the eventual preview pipeline must still decode/sample frames and visually inspect the actual 9:16 crop to catch black frames, missing action, or clipped characters.
-- Unit tests cover valid portrait output and each metadata failure case. These tests do not claim that any AI-generated clip has passed visual acceptance.
+- Unit tests cover valid portrait output with audio, missing streams, invalid dimensions, landscape output, non-finite/out-of-range duration, and the exception helper. These tests do not claim that any AI-generated clip has passed visual acceptance.
