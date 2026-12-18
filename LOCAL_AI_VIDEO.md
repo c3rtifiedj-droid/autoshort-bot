@@ -4,7 +4,7 @@ This documents the planned local-GPU generation path for the Roblox Shorts proje
 
 ## Selected models (Wan excluded)
 
-The experimental shortlist is:
+The project is now testing **CogVideoX-2B as the sole candidate**. FramePack and Helios are not being installed as backups. This is a candidate selection, not a compatibility claim.
 
 1. **FramePack** — official project states RTX 30/40/50 series and at least 6 GB VRAM. It downloads more than 30 GB of model data. The 6 GB GPU figure is a minimum, not a guarantee of smooth operation. The official project notes that it is desktop software and does not provide a hosted generation service.
    - Official repository: https://github.com/lllyasviel/FramePack
@@ -24,7 +24,7 @@ The experimental shortlist is:
 - 93.4 GB free on the 512 GB NVMe SSD
 - Windows page file: 11.5 GB allocated; about 436 MB in use at the time of the check
 
-This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. The latest check showed about 6.0–6.4 GB available system RAM, but this remains a limited headroom for loading/offloading large models. FramePack requires at least 6 GB GPU memory and downloads more than 30 GB of model files; the 6 GB figure is a minimum, not proof of compatibility. Helios group offloading reports about 6 GB VRAM for a 14B model, leaving no practical VRAM margin on this 6 GB RTX 3050. Do not install either one as the first test. CogVideoX-2B Diffusers INT8 is the leading candidate for a cautious test: its model card lists starting VRAM around 3.6 GB with TorchAO INT8 and 4 GB for Diffusers FP16, but explicitly warns its memory measurements were not tested on this user's class of device. Its listed generation format is 6 seconds at 8 FPS and 720x480. The first test must remain isolated, short, and low-risk; verify exact disk footprint and dependency compatibility before downloading. Run only one backend at a time. If a model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
+This hardware is at the minimum VRAM threshold for FramePack and Helios group offloading. The latest check showed about 6.0–6.4 GB available system RAM. The project now applies a conservative 8 GB available-RAM and 40 GB free-disk gate before installing any model; these are project safety thresholds, not official CogVideoX minimums. The current machine does not yet pass the RAM gate. CogVideoX-2B Diffusers is the only candidate under consideration. The current model card reports starting VRAM around 3.6 GB with TorchAO INT8 and 4 GB for Diffusers FP16, but explicitly says its memory tests were not performed on the user's exact hardware class. Another model-card revision documented a higher INT8 figure (7.8 GB), so the lower number must be treated as a best-case starting estimate, not a guarantee. INT8 also reduces inference speed. CogVideoX outputs 6-second clips at 8 FPS and 720x480; a 10–15 second finished short would likely need multiple generated clips plus editing. The project must measure real runtime and memory use on this PC before promising three finished videos per day. No model download or generation should start until the preflight passes. If the model runs out of memory or becomes unstable, mark it unavailable rather than silently switching to a paid service.
 
 ## Automation design
 
@@ -32,6 +32,7 @@ This hardware is at the minimum VRAM threshold for FramePack and Helios group of
 - The current diagnostic workflow targets a Windows self-hosted runner with labels `self-hosted`, `Windows`, and `X64`. It does not yet perform video generation. Standard GitHub-hosted runners do not provide the required local NVIDIA GPU.
 - The runner is opt-in and should only be used for this repository's trusted workflows. Do not run untrusted pull-request code on a personal self-hosted runner.
 - The hardware-check workflow only reports hardware and CUDA availability. It does not download models, generate videos, publish, or access YouTube credentials. The runner workflow must remain manual-only and must never run untrusted pull-request code.
+- `scripts/check_local_ai_hardware.py` now reports available system RAM and a conservative CogVideoX preflight. It requires at least 8 GB available RAM and 40 GB free disk before model setup; this is a project safety gate, not a vendor requirement.
 - FFmpeg remains responsible for stitching, audio, captions, and final vertical encoding.
 - Publishing remains disabled. Keep `POSTING_PAUSED=true`.
 
@@ -39,7 +40,7 @@ This hardware is at the minimum VRAM threshold for FramePack and Helios group of
 
 - The canonical prompt composer is now called by the story planner. Each generated plan must include a premise and a character bible; the bot adapts its existing shot fields into one shared-style prompt per scene and stores them as `scene_prompts`.
 - These prompts are currently prepared data only. The production renderer does not consume them, and no local text-to-video inference adapter is connected.
-- No selected model has completed a real generation test on the RTX 3050. None is an active backend or automatic fallback.
+- CogVideoX-2B is the sole candidate, but it has not completed a real generation test on the RTX 3050 and is not an active backend. No daily three-generation reliability claim is made until repeated local tests pass.
 - The current production workflow still renders with Blender. Do not describe this branch as AI-video production-ready until that path is replaced and a sample passes the gates below.
 
 ## Acceptance gates before a model becomes active
