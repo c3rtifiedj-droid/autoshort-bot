@@ -173,7 +173,7 @@ def compose_three_beat_microstory_prompts(story: dict[str, Any]) -> list[str]:
     prompts = compose_episode_scene_prompts(story)
     master = load_master_prompt()
     crop_guidance = (
-        "\\n\\nVERTICAL CROP SAFETY: The source video is landscape and will be center-cropped "
+        "\n\nVERTICAL CROP SAFETY: The source video is landscape and will be center-cropped "
         "to 9:16. Keep every important character, face, and story prop tightly grouped "
         "inside the exact center of the frame; do not place story-critical action near "
         "the left or right edges. Compose for the narrow central crop, not the full landscape frame."
