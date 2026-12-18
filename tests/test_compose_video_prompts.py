@@ -1,6 +1,10 @@
 import unittest
 
-from scripts.compose_video_prompts import compose_episode_scene_prompts, load_master_prompt
+from scripts.compose_video_prompts import (
+    compose_episode_scene_prompts,
+    compose_legacy_episode_scene_prompts,
+    load_master_prompt,
+)
 
 
 class MasterPromptTests(unittest.TestCase):
@@ -39,7 +43,38 @@ class MasterPromptTests(unittest.TestCase):
         self.assertIn("The Missing Trophy", a)
         self.assertIn("The Last Train", b)
 
-    def test_missing_scene_fields_are_rejected(self):
+    def test_legacy_bot_schema_is_adapted_and_keeps_direction(self):
+        episode = {
+            "title": "The Lost Badge",
+            "premise": "A student searches for a badge before the school assembly.",
+            "character_bible": "Ari wears a red cap; Jo wears a green jacket.",
+            "scenes": [{
+                "narration": "Ari spots the badge beneath a bench and points toward it.",
+                "caption": "THERE IT IS",
+                "bg_prompt": "Detailed school hallway with lockers and a wooden bench",
+                "pose": "pointing",
+                "expression": "shocked",
+                "x_pos": "left",
+                "facing": "right",
+                "camera_angle": "over_shoulder",
+                "camera": "closeup",
+                "camera_move": "push_in",
+                "other_character": "friend",
+                "other_pose": "running",
+            }],
+        }
+        prompt = compose_legacy_episode_scene_prompts(episode)[0]
+        self.assertIn("Detailed school hallway", prompt)
+        self.assertIn("Ari spots the badge", prompt)
+        self.assertIn("over shoulder", prompt)
+        self.assertIn("facing: right", prompt)
+        self.assertIn("friend character performs running", prompt)
+
+    def test_legacy_schema_rejects_missing_required_story_data(self):
+        with self.assertRaises(ValueError):
+            compose_legacy_episode_scene_prompts({"title": "X", "scenes": [{}]})
+
+    def test_missing_explicit_scene_fields_are_rejected(self):
         bad = {"title": "X", "premise": "Y", "character_bible": "Z", "scenes": [{}]}
         with self.assertRaises(ValueError):
             compose_episode_scene_prompts(bad)
