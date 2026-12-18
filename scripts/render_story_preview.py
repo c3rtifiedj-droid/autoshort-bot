@@ -5,10 +5,14 @@ This is a preview-only path: it never imports bot.py or calls the YouTube upload
 """
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 import shutil
 import subprocess
 import sys
+
+import edge_tts
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,15 +51,22 @@ SCENES = [
     },
 ]
 NARRATION = [
-    "Maya found a glowing key beside her locker.",
-    "Leo knew it opened the old music room.",
-    "Inside, a tiny robot played one bright note.",
-    "The friends smiled as the whole room lit up.",
+    "Maya spotted a glowing key by her locker.",
+    "Leo knew the locked music room.",
+    "A tiny robot played one impossible note.",
+    "The room burst into color around them.",
 ]
 
 
 def run(command: list[str]) -> None:
     subprocess.run(command, check=True)
+
+
+async def generate_neural_voice(text: str, output: Path) -> None:
+    voice = os.getenv("TTS_VOICE", "en-US-ChristopherNeural")
+    rate = os.getenv("TTS_RATE", "-4%")
+    pitch = os.getenv("TTS_PITCH", "+0Hz")
+    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(output))
 
 
 def probe_duration(path: Path) -> float:
@@ -70,9 +81,6 @@ def main() -> None:
     blender = shutil.which("blender") or __import__("os").environ.get("BLENDER_BIN")
     if not blender:
         raise RuntimeError("Blender is required for this 3D story preview.")
-    espeak = shutil.which("espeak-ng")
-    if not espeak:
-        raise RuntimeError("espeak-ng is required to create preview narration.")
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             raise RuntimeError(f"{tool} is required for the story preview.")
@@ -81,9 +89,9 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     audios: list[Path] = []
     for index, line in enumerate(NARRATION):
-        raw = WORK / f"narration-{index}.wav"
+        raw = WORK / f"narration-{index}.mp3"
         padded = WORK / f"scene-audio-{index}.wav"
-        run([espeak, "-v", "en-us", "-s", "190", "-w", str(raw), line])
+        asyncio.run(generate_neural_voice(line, raw))
         speech_duration = probe_duration(raw)
         if speech_duration > 2.95:
             raise RuntimeError(
