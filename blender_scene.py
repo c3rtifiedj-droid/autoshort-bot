@@ -322,12 +322,12 @@ def main():
     if other in ("friend","bully","boss","robot"):
         x=-1.35 if x<.5 else 1.35
     other_x=1.35 if x<.5 else -1.35
-    if other in ("friend","bully","boss") and "facing" not in meta:
+    if other in ("friend","bully","boss","robot") and "facing" not in meta:
         hero_facing="right" if other_x>x else "left"
     character("Hero",x,(.10,.34,.78),(.95,.58,.10),pose,cfg.duration,meta.get("expression",pose),hero_facing)
     other=meta.get("other_character","none")
-    if other in ("friend","bully","boss"):
-        outfit=(.08,.55,.45) if other=="friend" else ((.68,.10,.14) if other=="bully" else (.12,.14,.20))
+    if other in ("friend","bully","boss","robot"):
+        outfit=(.20,.32,.42) if other=="robot" else ((.08,.55,.45) if other=="friend" else ((.68,.10,.14) if other=="bully" else (.12,.14,.20)))
         other_pose=meta.get("other_pose","idle")
         other_facing=meta.get("other_facing","left" if other_x>x else "right")
         character(other.title(),other_x,outfit,(.95,.72,.16),other_pose,cfg.duration,meta.get("other_expression",other_pose),other_facing)
