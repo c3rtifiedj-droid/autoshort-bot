@@ -23,6 +23,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from PIL import Image, ImageDraw, ImageFont
+from scripts.compose_video_prompts import compose_legacy_episode_scene_prompts
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = os.getenv("TTS_VOICE", "en-US-ChristopherNeural")
@@ -108,6 +109,8 @@ Story & pacing rules:
 Return ONLY valid JSON with this exact schema:
 {{
   "title": "What If You ... in Real Life?",
+  "premise": "One clear sentence explaining the central situation, rule, goal, and stakes.",
+  "character_bible": "A compact, specific visual identity and personality description for every named character. Include distinct block-avatar face, hair, outfit, color palette, accessories, role, and relationships. Keep these designs unchanged in every scene.",
   "thumbnail_text": "3 TO 4 WORD ALL-CAPS HOOK (e.g. WOKE UP WITH HAKI.)",
   "thumbnail_scene": "Vivid 1-sentence description of the most dramatic climax frame for the thumbnail art (no text in art)",
   "description": "2-3 sentence engaging YouTube description + hashtags",
@@ -180,10 +183,16 @@ Return ONLY valid JSON with this exact schema:
             scene["facing"] = "three_quarter"
         if scene.get("camera_angle") not in {"front","three_quarter","side","over_shoulder"}:
             scene["camera_angle"] = "three_quarter"
-    for key in ("title", "description", "thumbnail_text"):
+    for key in ("title", "premise", "character_bible", "description", "thumbnail_text"):
         if not str(data.get(key, "")).strip():
             raise RuntimeError(f"Gemini story plan is missing {key!r}.")
     data["scenes"] = scenes
+    try:
+        # Prepare a provider-neutral prompt for every shot. The production
+        # renderer does not consume these yet; no AI video backend is active.
+        data["scene_prompts"] = compose_legacy_episode_scene_prompts(data)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"Could not compose canonical scene prompts: {exc}") from exc
     return data
 
 # ---------------------------------------------------------------------------
