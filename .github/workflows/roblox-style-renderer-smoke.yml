@@ -49,15 +49,15 @@ jobs:
           fs.writeFileSync(file, source);
           NODE
 
-      - name: Render the renderer's bundled sample (draft quality)
+      - name: Render acting-rich sample at standard cinematic quality
         working-directory: renderer
         run: |
           node scripts/render_preview.mjs \
-            --spec templates/custom_story_spec.json \
-            --out-dir out/subway-demo \
+            --spec examples/subway-acting-versus-baseline/acting_rich_spec.json \
+            --out-dir out/acting-rich-standard \
             --backend auto \
-            --style clear \
-            --quality draft \
+            --style cinematic \
+            --quality standard \
             --force \
             --no-gif \
             --no-publish-kit
@@ -65,8 +65,8 @@ jobs:
       - name: Upload preview artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: roblox-style-renderer-smoke-test
+          name: roblox-style-renderer-acting-rich-standard
           path: |
-            renderer/out/subway-demo/
+            renderer/out/acting-rich-standard/
           if-no-files-found: error
           retention-days: 7
