@@ -212,11 +212,18 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
     else:
         for obj,side in arms:
             obj.rotation_mode="XYZ"
-            obj.rotation_euler[0]=side*(.95 if pose in ("shocked","power_up") else .12)
+            if pose in ("shocked","power_up"):
+                obj.rotation_euler[0]=0
+                obj.rotation_euler[1]=-side*1.15
+            else:
+                obj.rotation_euler[0]=side*.12
             if pose=="punching" and side==1:
                 obj.rotation_euler[0]=-1.25
             obj.keyframe_insert(data_path="rotation_euler",frame=1)
-            obj.rotation_euler[0]+=.3*side
+            if pose in ("shocked","power_up"):
+                obj.rotation_euler[1]=-side*1.32
+            else:
+                obj.rotation_euler[0]+=.3*side
             obj.keyframe_insert(data_path="rotation_euler",frame=end)
         for obj,side in legs:
             obj.rotation_mode="XYZ"
@@ -233,10 +240,10 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
             root.keyframe_insert(data_path="location",index=2,frame=end)
             mouth.scale.z=2.4
         elif pose=="knocked_back":
-            root.rotation_euler.y=-.2
-            root.keyframe_insert(data_path="rotation_euler",index=1,frame=1)
-            root.rotation_euler.y=.25
-            root.keyframe_insert(data_path="rotation_euler",index=1,frame=end)
+            root.rotation_euler.x=-.2
+            root.keyframe_insert(data_path="rotation_euler",index=0,frame=1)
+            root.rotation_euler.x=.25
+            root.keyframe_insert(data_path="rotation_euler",index=0,frame=end)
         elif pose=="punching":
             base_yaw=root.rotation_euler.z
             for frame,angle in ((1,-.1),(max(2,end//2),-.7),(end,.05)):
