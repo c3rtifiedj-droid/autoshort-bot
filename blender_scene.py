@@ -288,16 +288,39 @@ def main():
     bpy.ops.object.light_add(type="AREA",location=(-4,-5,8)); key=bpy.context.object; key.data.energy=1650; key.data.shape="DISK"; key.data.size=7; look_at(key,(0,0,1.5))
     bpy.ops.object.light_add(type="AREA",location=(4,1,5)); rim=bpy.context.object; rim.data.energy=1100; rim.data.color=(.18,.42,1); rim.data.size=5; look_at(rim,(0,0,1.5))
     camera_angle=str(meta.get("camera_angle","three_quarter")).lower()
-    camera_location={"front":(0,-15.5,5),"three_quarter":(-5.5,-14.5,5.4),"side":(-10.5,-10.5,4.8),"over_shoulder":(-3.8,-12.5,4.1)}.get(camera_angle,(0,-15.5,5))
-    bpy.ops.object.camera_add(location=camera_location); camera=bpy.context.object
-    camera.data.lens={"closeup":58,"medium":48}.get(meta.get("camera"),42)
-    look_at(camera,(0,.7,1.55)); bpy.context.scene.camera=camera
+    two_shot=other in ("friend","bully","boss")
+    shot=str(meta.get("camera","medium")).lower()
+    # Portrait framing is composed intentionally, not a landscape crop.
+    # Wider two-shots keep both avatars in frame; close-ups favor the active speaker.
+    distance=14.5 if two_shot or shot=="wide" else (10.5 if shot=="closeup" else 12.0)
+    lens=35 if two_shot or shot=="wide" else (52 if shot=="closeup" else 44)
+    camera_offsets={
+        "front":(0,-distance,4.9),
+        "three_quarter":(-distance*.24,-distance,5.15),
+        "side":(-distance*.58,-distance*.72,4.8),
+        "over_shoulder":(-distance*.20,-distance*.88,4.35),
+    }
+    ox,oy,oz=camera_offsets.get(camera_angle,camera_offsets["three_quarter"])
+    bpy.ops.object.camera_add(location=(ox,oy,oz)); camera=bpy.context.object
+    camera.data.lens=lens
+    camera.data.sensor_fit="VERTICAL"
+    camera.data.lens= lens
+    look_at(camera,(0,.65,1.55)); bpy.context.scene.camera=camera
     end=max(2,int(cfg.duration*24))
     camera.keyframe_insert(data_path="location",frame=1)
     camera.data.keyframe_insert(data_path="lens",frame=1)
-    camera.location.x+=.55 if meta.get("camera","wide")=="wide" else .22
-    camera.location.y+=.65
-    camera.data.lens+=5 if meta.get("camera","wide")=="closeup" else 2
+    move=str(meta.get("camera_move","push_in")).lower()
+    if move=="track":
+        camera.location.x+=.85
+        camera.location.y+=.45
+    elif move=="orbit":
+        camera.location.x+=1.15
+        camera.location.y+=.25
+    elif move=="pull_back":
+        camera.location.y-=1.0
+    else:
+        camera.location.y+=.8
+        camera.data.lens+=4 if shot=="closeup" else 1.5
     camera.keyframe_insert(data_path="location",frame=end)
     camera.data.keyframe_insert(data_path="lens",frame=end)
     caption=str(meta.get("caption","")).strip()[:48]
@@ -318,8 +341,9 @@ def main():
             a=math.tau*i/12; orb=sphere("Floating energy orb",(x+math.cos(a)*1.2,-.55,1.8+math.sin(a)*1.2),(.075,)*3,glow)
             orb.keyframe_insert(data_path="location",frame=1); orb.location.z+=.35; orb.keyframe_insert(data_path="location",frame=end)
     s=bpy.context.scene; s.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version>=(4,2,0) else "BLENDER_EEVEE"
-    s.render.resolution_x=1280; s.render.resolution_y=720; s.render.resolution_percentage=100; s.render.fps=24
+    s.render.resolution_x=1080; s.render.resolution_y=1920; s.render.resolution_percentage=100; s.render.fps=24
     s.frame_start=1; s.frame_end=max(48,end)
+    s.render.pixel_aspect_x=1; s.render.pixel_aspect_y=1
     # Smooth motion between authored keys; no abrupt linear camera or limb snaps.
     for obj in bpy.data.objects:
         if obj.animation_data and obj.animation_data.action:
