@@ -128,10 +128,12 @@ def compose_legacy_episode_scene_prompts(episode: dict[str, Any]) -> list[str]:
         action = f"Main character: {narration} Perform a {pose} action. "
         if other.lower() != "none":
             action += f"{other} character performs {other_pose}. "
+        camera_size = str(scene.get("camera", "medium")).replace("_", " ")
+        camera_angle = str(scene.get("camera_angle", "three_quarter")).replace("_", " ")
+        camera_move = str(scene.get("camera_move", "track")).replace("_", " ")
         camera = (
-            f"{scene.get('camera', 'medium')} shot, "
-            f"{scene.get('camera_angle', 'three_quarter')} angle, "
-            f"{scene.get('camera_move', 'track')} camera movement."
+            f"{camera_size} shot, {camera_angle} angle, "
+            f"{camera_move} camera movement."
         )
         continuity = (
             f"Shot {number} of {len(scenes)}. Main character screen position: "
