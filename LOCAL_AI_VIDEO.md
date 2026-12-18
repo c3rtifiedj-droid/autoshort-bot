@@ -38,7 +38,7 @@ The current story planner requests 48 short shots per episode. CogVideoX-2B's do
 - The hardware-check workflow only reports hardware and CUDA availability. It does not download models, generate videos, publish, or access YouTube credentials. The runner workflow must remain manual-only and must never run untrusted pull-request code.
 - `scripts/check_local_ai_hardware.py` now reports available system RAM and a conservative CogVideoX preflight. It requires at least 8 GB available RAM and 40 GB free disk before model setup; this is a project safety gate, not a vendor requirement.
 - FFmpeg remains responsible for stitching, audio, captions, and final vertical encoding.
-- Publishing remains disabled. Keep `POSTING_PAUSED=true`.
+- Publishing remains disabled: the scheduled publisher workflow now hard-codes `POSTING_PAUSED="true"` instead of allowing a repository variable to turn uploads back on, and the Shorts workflow hard-codes both `SKIP_UPLOAD="1"` and `POSTING_PAUSED="true"`. Keep these locks in place during development.
 
 ## Current implementation status
 
