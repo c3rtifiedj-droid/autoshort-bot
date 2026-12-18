@@ -30,6 +30,16 @@ This hardware is at the minimum VRAM threshold for FramePack and Helios group of
 
 The current story planner requests 48 short shots per episode. CogVideoX-2B's documented output is a 6-second clip, so a naive one-generation-per-shot design would require up to 48 separate generations and produce far more footage than a short needs. The existing story prompt also asks for 12–18 spoken words per shot at roughly 3–4 seconds each, so the current 48-shot episode is approximately 144–192 seconds of material—not a 10–15 second acceptance sample. The short acceptance test therefore needs its own bounded 2–3-beat sample plan; do not pass the full production scene list into the test renderer. Do not connect the model by simply generating one full 6-second clip for every scene. The inference adapter must first define a small, bounded set of story beats for the target duration, preserve the canonical prompt and character continuity across those beats, and trim/assemble clips against the actual narration timing. The first acceptance test should be a deliberately small 10–15 second sample, not a full 48-shot episode. Measure generation time and peak VRAM/RAM before deciding whether three finished shorts per day are practical.
 
+### First sample specification
+
+- Generate a **separate three-beat micro-story**, not a shortened render of the 48-shot episode: (1) visual hook/problem, (2) one action that changes the situation, and (3) payoff/reveal.
+- Keep the test to one location and one or two visually distinct characters. Use one shared character bible and the exact same fixed master-prompt prefix for all three beat prompts.
+- Generate one documented six-second CogVideoX clip per beat (three inference calls maximum for the first test). Time each call separately.
+- Narrate each beat for approximately 3–5 seconds, then trim the corresponding generated clip to that beat's narration duration. The assembled target is 9–15 seconds; do not assume the full six seconds from every generated clip must be retained.
+- Validate that all three clips have playable video, useful non-empty frames, and consistent character appearance. Review the assembled story for understandable cause-and-effect and a clear payoff, not just technical success.
+- Keep this test in an isolated preview path. It must not call upload_to_youtube, safe_runner publishing reservations, or any Shorts upload function.
+- Record per-clip generation time, total wall-clock time, peak dedicated VRAM, peak system RAM, output duration, and any retries/OOM errors. Only repeated successful runs can support a daily-throughput estimate.
+
 ## Automation design
 
 - GitHub Actions remains the orchestration layer.
