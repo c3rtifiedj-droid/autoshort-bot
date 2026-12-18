@@ -9,6 +9,18 @@ $tempDir = Join-Path $env:TEMP ("opencode-cli-" + [guid]::NewGuid().ToString("N"
 $zipPath = Join-Path $tempDir "opencode-windows-x64.zip"
 $downloadUrl = "https://opencode.ai/update/api/latest/cli/opencode/opencode-windows-x64.zip"
 
+# Reuse a working installation. The runner workspace is ephemeral, but the
+# current Windows user's CLI directory persists between jobs.
+$existingBinary = Join-Path $installDir "opencode.exe"
+if (Test-Path -LiteralPath $existingBinary -PathType Leaf) {
+    $env:Path = "$installDir;$env:Path"
+    & $existingBinary --version
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "A working OpenCode CLI is already installed; skipping the download."
+        return
+    }
+}
+
 try {
     New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
     Write-Host "Downloading the official OpenCode Windows x64 CLI..."
