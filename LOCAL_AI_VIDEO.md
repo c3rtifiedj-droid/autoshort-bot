@@ -4,7 +4,7 @@ This documents the planned local-GPU generation path for the Roblox Shorts proje
 
 ## Previously screened candidates (Wan excluded)
 
-The project previously tested **CogVideoX-2B as its sole candidate**, but the official tokenizer measurement has now ruled it out. No local video model is currently approved. Wan remains excluded. Do not install or download any model until a candidate passes both prompt and hardware checks.
+The project has screened several possible paths, but **no local video model is currently approved**. CogVideoX-2B was the first candidate tested and is ruled out by the official tokenizer measurement. FramePack and Helios-Distilled remain unapproved for the automation/hardware reasons documented below. Wan remains excluded. Do not install or download any model until a candidate passes prompt, automation, license, and hardware checks.
 
 1. **FramePack** — official project states RTX 30/40/50 series and at least 6 GB VRAM. It downloads more than 30 GB of model data. The 6 GB GPU figure is a minimum, not a guarantee of smooth operation. The official project notes that it is desktop software and does not provide a hosted generation service.
    - Official repository: https://github.com/lllyasviel/FramePack
@@ -44,10 +44,10 @@ The current story planner requests 48 short shots per episode. CogVideoX-2B's do
 ### First sample specification
 
 - Generate a **separate three-beat micro-story**, not a shortened render of the 48-shot episode: (1) visual hook/problem, (2) one action that changes the situation, and (3) payoff/reveal.
-- Keep the test to one location and one or two visually distinct characters. Use one shared character bible and the exact same fixed master-prompt prefix for all three beat prompts. The microstory prompt composer now rejects location changes between beats and appends explicit central-crop-safe framing guidance to each beat.
-- Generate one documented six-second CogVideoX clip per beat (three inference calls maximum for the first test). Time each call separately.
-- Narrate each beat for approximately 3–5 seconds, then trim the corresponding generated clip to that beat's narration duration. The assembled target is 9–15 seconds; do not assume the full six seconds from every generated clip must be retained.
-- Validate that all three clips have playable video, useful non-empty frames, and consistent character appearance. Inspect the final 9:16 crop to confirm the central action and characters remain visible. Review the assembled story for understandable cause-and-effect and a clear payoff, not just technical success.
+- Keep the test to one location and one or two visually distinct characters. Use one shared character bible and the exact same fixed master-prompt prefix for all three beat prompts. The microstory prompt composer rejects location changes between beats and appends explicit central-crop-safe framing guidance to each beat.
+- Do not assume a model's clip duration, resolution, or number of required inference calls. Record those limits from the selected model's official documentation before designing its adapter. The first test must remain small and bounded (three story beats maximum).
+- Narrate each beat for approximately 3–5 seconds, then trim the corresponding generated footage to that beat's narration duration. The assembled target is 9–15 seconds; never discard or rewrite any part of the canonical master prompt to satisfy a model limit.
+- Validate that every clip has playable video, useful non-empty frames, and consistent character appearance. Inspect the final 9:16 crop to confirm the central action and characters remain visible. Review the assembled story for understandable cause-and-effect and a clear payoff, not just technical success.
 - Keep this test in an isolated preview path. It must not call upload_to_youtube, safe_runner publishing reservations, or any Shorts upload function.
 - Record per-clip generation time, total wall-clock time, peak dedicated VRAM, peak system RAM, output duration, and any retries/OOM errors. Only repeated successful runs can support a daily-throughput estimate.
 
