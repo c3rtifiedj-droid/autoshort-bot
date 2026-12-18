@@ -159,7 +159,7 @@ def character(name,x,outfit_rgb,accent_rgb,pose,duration,expression=None,facing=
         attach_head(cube(name+" formal hair",(x,-.04,2.82),(.88,.68,.18),hair,.035))
         attach_head(cube(name+" glasses",(x,-.425,2.48),(.62,.055,.10),accent,.025))
     else:
-        attach(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),hair,.05))
+        attach_head(cube(name+" hair",(x,-.04,2.82),(.88,.68,.2),hair,.05))
         attach(cube(name+" jacket stripe",(x,-.285,1.55),(.12,.035,.58),accent,.015))
 
     for ex in (-.18,.18):
