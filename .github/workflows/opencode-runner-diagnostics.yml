@@ -23,6 +23,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install official OpenCode CLI for the runner account
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:GITHUB_WORKSPACE "scripts/install-opencode-cli.ps1"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
+            throw "OpenCode CLI installer is missing from the checked-out repository."
+          }
+          & $installer
       - name: Check OpenCode, skills, Python, Node.js, and FFmpeg
         shell: powershell
         run: |
