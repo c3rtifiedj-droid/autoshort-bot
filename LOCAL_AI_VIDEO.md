@@ -51,6 +51,12 @@ The current story planner requests 48 short shots per episode. CogVideoX-2B's do
 - Keep this test in an isolated preview path. It must not call upload_to_youtube, safe_runner publishing reservations, or any Shorts upload function.
 - Record per-clip generation time, total wall-clock time, peak dedicated VRAM, peak system RAM, output duration, and any retries/OOM errors. Only repeated successful runs can support a daily-throughput estimate.
 
+## Workflow and GPU-runner boundary
+
+The current scheduled workflow runs on `ubuntu-24.04` GitHub-hosted compute and explicitly selects `RENDER_ENGINE=blender3d`. It does not run on the owner's RTX 3050 and cannot use that GPU. The scheduled workflow remains paused for publishing, but it can still spend hosted runner time rendering a Blender preview. Do not switch this workflow to a self-hosted runner or activate AI inference until the local diagnostic, isolated model install, and preview acceptance test have passed.
+
+The hardware-check workflow is manual-only and targets the trusted Windows self-hosted runner. It is not available from the repository's normal Actions UI until its workflow definition reaches the default branch. Do not merge this draft PR merely to expose the diagnostic. For the first hardware check, use a read-only local PowerShell diagnostic or a separately reviewed trusted workflow path; never dispatch unreviewed pull-request code onto the personal runner.
+
 ## Automation design
 
 - GitHub Actions remains the orchestration layer.
