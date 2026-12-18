@@ -698,6 +698,10 @@ def get_youtube_service():
     return build("youtube", "v3", credentials=creds)
 
 def upload_to_youtube(plan: dict) -> str:
+    # Direct execution of bot.py must remain safe even outside safe_runner.py.
+    # The safe default is paused; the scheduled workflow also hard-locks this env var.
+    if os.getenv("POSTING_PAUSED", "true").strip().lower() in {"1", "true", "yes", "on"}:
+        raise RuntimeError("Publishing is paused by POSTING_PAUSED; refusing YouTube upload.")
     yt = get_youtube_service()
     body = {
         "snippet": {
